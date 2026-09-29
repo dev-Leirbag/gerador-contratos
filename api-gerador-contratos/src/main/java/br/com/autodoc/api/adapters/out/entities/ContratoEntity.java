@@ -6,8 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Entity(name = "contrato")
-@Table
+@Entity
+@Table(name = "tb_contrato")
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
