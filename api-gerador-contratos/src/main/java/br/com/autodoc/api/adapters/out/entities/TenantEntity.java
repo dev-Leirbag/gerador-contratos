@@ -23,11 +23,11 @@ public class TenantEntity {
     @Column( nullable = false)
     private String nomeFantasia; // Nome comercial da empresa
 
-    @Column(length = 14, unique = true)
+    @Column(length = 14, unique = true, nullable = false)
     private String cnpj; // Cadastro Nacional da Pessoa Jurídica
 
-    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
-    private boolean ativo; // Indica se a empresa esta com acesso liberado ou bloqueado
+    @Column(nullable = false)
+    @Builder.Default private boolean ativo = true; // Indica se a empresa esta com acesso liberado ou bloqueado
 
     @CreationTimestamp // o Hibernate preenche ao criar
     @Column(name = "criado_em", nullable = false, updatable = false)

@@ -45,7 +45,7 @@ public class ClienteEntity {
     @Column(nullable = false)
     private String nomeMae;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     private String naturalidade;
 
     @Column(name = "tenant_id", nullable = false)
