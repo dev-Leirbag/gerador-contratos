@@ -6,18 +6,18 @@ public class Usuario {
     private String nome;
     private String email;
     private String senha;
-    private String role;
+    private Perfil perfil;
     private Long tenantId;
 
     public Usuario() {
     }
 
-    public Usuario(Long id, String nome, String email, String senha, String role, Long tenantId) {
+    public Usuario(Long id, String nome, String email, String senha, Perfil perfil, Long tenantId) {
         this.id = id;
         this.nome = nome;
         this.email = email;
         this.senha = senha;
-        this.role = role;
+        this.perfil = perfil;
         this.tenantId = tenantId;
     }
 
@@ -53,12 +53,12 @@ public class Usuario {
         this.senha = senha;
     }
 
-    public String getRole() {
-        return role;
+    public Perfil getPerfil() {
+        return perfil;
     }
 
-    public void setRole(String role) {
-        this.role = role;
+    public void setPerfil(Perfil perfil) {
+        this.perfil = perfil;
     }
 
     public Long getTenantId() {
