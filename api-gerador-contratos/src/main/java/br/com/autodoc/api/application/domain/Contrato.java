@@ -4,9 +4,10 @@ public class Contrato {
 
     private Long id;
     private String tipoContrato;
-    private String status;
-    private String s3PdfUrl;
-    private Long clientId;
+    private StatusContrato status;
+    private String chavePdf;
+    private String motivoErro;
+    private Long clienteId;
     private Long tenantId;
 
     public Contrato() {
@@ -28,28 +29,36 @@ public class Contrato {
         this.tipoContrato = tipoContrato;
     }
 
-    public String getStatus() {
+    public String getChavePdf() {
+        return chavePdf;
+    }
+
+    public void setChavePdf(String chavePdf) {
+        this.chavePdf = chavePdf;
+    }
+
+    public String getMotivoErro() {
+        return motivoErro;
+    }
+
+    public void setMotivoErro(String motivoErro) {
+        this.motivoErro = motivoErro;
+    }
+
+    public StatusContrato getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(StatusContrato status) {
         this.status = status;
     }
 
-    public String getS3PdfUrl() {
-        return s3PdfUrl;
+    public Long getClienteId() {
+        return clienteId;
     }
 
-    public void setS3PdfUrl(String s3PdfUrl) {
-        this.s3PdfUrl = s3PdfUrl;
-    }
-
-    public Long getClientId() {
-        return clientId;
-    }
-
-    public void setClientId(Long clientId) {
-        this.clientId = clientId;
+    public void setClienteId(Long clienteId) {
+        this.clienteId = clienteId;
     }
 
     public Long getTenantId() {

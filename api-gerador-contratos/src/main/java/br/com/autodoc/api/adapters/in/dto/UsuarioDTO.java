@@ -1,9 +1,11 @@
 package br.com.autodoc.api.adapters.in.dto;
 
+import br.com.autodoc.api.application.domain.Perfil;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +27,7 @@ public class UsuarioDTO {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String senha;
 
-    @NotBlank(message = "Perfil de acesso é obrigatório")
-    private String role;
+    @NotNull(message = "Perfil de acesso é obrigatório")
+    private Perfil perfil;
 
 }
