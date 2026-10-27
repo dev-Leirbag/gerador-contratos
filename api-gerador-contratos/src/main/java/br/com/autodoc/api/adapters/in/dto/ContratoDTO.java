@@ -1,5 +1,6 @@
 package br.com.autodoc.api.adapters.in.dto;
 
+import br.com.autodoc.api.application.domain.StatusContrato;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,10 +17,8 @@ public class ContratoDTO {
     @NotBlank(message = "O tipo de contrato é obrigatório")
     private String tipoContrato;
 
-    private String status;
-
-    private String s3PdfUrl;
+    private StatusContrato status;
 
     @NotNull(message = "O ID do cliente é obrigatório")
-    private Long clientId;
+    private Long clienteId;
 }
