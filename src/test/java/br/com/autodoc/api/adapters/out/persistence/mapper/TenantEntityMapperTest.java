@@ -12,7 +12,7 @@ class TenantEntityMapperTest {
     TenantEntityMapper tenantEntityMapper = Mappers.getMapper(TenantEntityMapper.class);
 
     @Test
-    void deveConverterTenantEntityParaTenantSemOsCamposDeAuditoria() {
+    void deveConverterTenantParaTenantEntitySemOsCamposDeAuditoria() {
 
         // dado
         var domain = new Tenant();
@@ -22,7 +22,7 @@ class TenantEntityMapperTest {
         var entity = tenantEntityMapper.toEntity(domain);
 
         // então
-        assertEquals("Tenant de Teste", domain.getNomeFantasia());
+        assertEquals("Tenant de Teste", entity.getNomeFantasia());
         assertNull(entity.getCriadoEm());
         assertNull(entity.getAtualizadoEm());
 

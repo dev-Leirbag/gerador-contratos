@@ -12,7 +12,7 @@ class UsuarioEntityMapperTest {
     UsuarioEntityMapper usuarioEntityMapper = Mappers.getMapper(UsuarioEntityMapper.class);
 
     @Test
-    void deveConverterUsuarioEntityParaUsuarioSemOsCamposDeAuditoria() {
+    void deveConverterUsuarioParaUsuarioEntitySemOsCamposDeAuditoria() {
 
         // dado
         var domain = new Usuario();
@@ -22,7 +22,7 @@ class UsuarioEntityMapperTest {
         var entity = usuarioEntityMapper.toEntity(domain);
 
         // então
-        assertEquals("Usuario de Teste", domain.getNome());
+        assertEquals("Usuario de Teste", entity.getNome());
         assertNull(entity.getCriadoEm());
         assertNull(entity.getAtualizadoEm());
 

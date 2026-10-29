@@ -12,7 +12,7 @@ class ContratoEntityMapperTest {
     ContratoEntityMapper entityMapper = Mappers.getMapper(ContratoEntityMapper.class);
 
     @Test
-    void deveConverterContratoEntityParaContratoSemOsCamposDeAuditoria() {
+    void deveConverterContratoParaContratoEntitySemOsCamposDeAuditoria() {
 
         // dado
         var domain = new Contrato();
@@ -22,7 +22,7 @@ class ContratoEntityMapperTest {
         var entity = entityMapper.toEntity(domain);
 
         // então
-        assertEquals("Contrato de Teste", domain.getTipoContrato());
+        assertEquals("Contrato de Teste", entity.getTipoContrato());
         assertNull(entity.getCriadoEm());
         assertNull(entity.getAtualizadoEm());
 
