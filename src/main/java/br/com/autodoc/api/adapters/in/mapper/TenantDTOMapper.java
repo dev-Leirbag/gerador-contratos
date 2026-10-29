@@ -13,6 +13,6 @@ public interface TenantDTOMapper {
 
     TenantDTO toDto(Tenant tenant);
 
-    @Mapping(target = "tenantId", ignore = true) //O tentant vem do token
+    @Mapping(target = "id", ignore = true) //O tentant vem do token
     Tenant toDomain(TenantDTO tenantDTO);
 }

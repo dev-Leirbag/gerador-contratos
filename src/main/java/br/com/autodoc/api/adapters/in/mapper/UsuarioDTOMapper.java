@@ -12,7 +12,6 @@ public interface UsuarioDTOMapper {
     //DTO <> Dominio
 
     @Mapping(target = "senha", ignore = true) //A senha não é retornada no DTO
-    @Mapping(target = "hash", ignore = true)
     UsuarioDTO toDto(Usuario usuario);
 
     @Mapping(target = "tenantId", ignore = true) //O tentant vem do token
