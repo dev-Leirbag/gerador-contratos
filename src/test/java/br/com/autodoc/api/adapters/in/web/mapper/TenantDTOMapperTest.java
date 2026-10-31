@@ -1,6 +1,7 @@
-package br.com.autodoc.api.adapters.in.mapper;
+package br.com.autodoc.api.adapters.in.web.mapper;
 
-import br.com.autodoc.api.adapters.in.dto.TenantDTO;
+import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
+import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 

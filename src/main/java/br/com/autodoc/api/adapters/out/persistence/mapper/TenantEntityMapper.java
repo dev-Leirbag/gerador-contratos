@@ -1,6 +1,6 @@
 package br.com.autodoc.api.adapters.out.persistence.mapper;
 
-import br.com.autodoc.api.adapters.out.entities.TenantEntity;
+import br.com.autodoc.api.adapters.out.persistence.entity.TenantEntity;
 import br.com.autodoc.api.application.domain.Tenant;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

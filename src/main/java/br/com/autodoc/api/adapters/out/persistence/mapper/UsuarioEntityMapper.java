@@ -1,6 +1,6 @@
 package br.com.autodoc.api.adapters.out.persistence.mapper;
 
-import br.com.autodoc.api.adapters.out.entities.UsuarioEntity;
+import br.com.autodoc.api.adapters.out.persistence.entity.UsuarioEntity;
 import br.com.autodoc.api.application.domain.Usuario;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

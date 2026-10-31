@@ -1,52 +1,38 @@
-package br.com.autodoc.api.adapters.out.entities;
+package br.com.autodoc.api.adapters.out.persistence.entity;
 
+import br.com.autodoc.api.application.domain.Perfil;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "tb_cliente")
+@Table(name = "tb_usuario")
 @Getter
 @Setter
-@AllArgsConstructor
 @NoArgsConstructor
+@AllArgsConstructor
 @Builder
-public class ClienteEntity {
+public class UsuarioEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false)
-    private String nomeCompleto;
+    private String nome;
 
-    @Column(length = 11, nullable = false)
-    private String cpf;
-
-    @Column(nullable = false, length = 20)
-    private String rg;
-
-    @Column(nullable = false, length = 20)
-    private String orgaoEmissor;
+    @Column(unique = true, nullable = false)
+    private String email;
 
     @Column(nullable = false)
-    private LocalDate dataEmissao;
+    private String senha;
 
-    @Column(nullable = false)
-    private LocalDate dataValidade;
-
-    @Column(nullable = false)
-    private LocalDate dataNascimento;
-
-    @Column(nullable = false)
-    private String nomeMae;
-
-    @Column(nullable = false, length = 100)
-    private String naturalidade;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 50)
+    private Perfil perfil;
 
     @Column(name = "tenant_id", nullable = false)
     private Long tenantId;

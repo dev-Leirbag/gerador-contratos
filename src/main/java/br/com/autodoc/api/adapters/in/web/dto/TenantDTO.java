@@ -1,4 +1,4 @@
-package br.com.autodoc.api.adapters.in.dto;
+package br.com.autodoc.api.adapters.in.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotBlank;
