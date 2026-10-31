@@ -1,6 +1,6 @@
-package br.com.autodoc.api.adapters.in.mapper;
+package br.com.autodoc.api.adapters.in.web.mapper;
 
-import br.com.autodoc.api.adapters.in.dto.UsuarioDTO;
+import br.com.autodoc.api.adapters.in.web.dto.UsuarioDTO;
 import br.com.autodoc.api.application.domain.Usuario;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

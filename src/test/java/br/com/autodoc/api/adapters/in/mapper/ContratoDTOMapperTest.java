@@ -1,6 +1,7 @@
 package br.com.autodoc.api.adapters.in.mapper;
 
-import br.com.autodoc.api.adapters.in.dto.ContratoDTO;
+import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
+import br.com.autodoc.api.adapters.in.web.mapper.ContratoDTOMapper;
 import br.com.autodoc.api.application.domain.StatusContrato;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;

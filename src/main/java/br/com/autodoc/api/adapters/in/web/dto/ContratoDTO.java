@@ -1,4 +1,4 @@
-package br.com.autodoc.api.adapters.in.dto;
+package br.com.autodoc.api.adapters.in.web.dto;
 
 import br.com.autodoc.api.application.domain.StatusContrato;
 import com.fasterxml.jackson.annotation.JsonInclude;

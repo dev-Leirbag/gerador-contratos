@@ -1,4 +1,4 @@
-package br.com.autodoc.api.adapters.out.entities;
+package br.com.autodoc.api.adapters.out.persistence.entities;
 
 import br.com.autodoc.api.application.domain.Perfil;
 import jakarta.persistence.*;

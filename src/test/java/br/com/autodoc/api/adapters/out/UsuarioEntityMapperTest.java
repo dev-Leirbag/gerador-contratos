@@ -1,5 +1,6 @@
-package br.com.autodoc.api.adapters.out.persistence.mapper;
+package br.com.autodoc.api.adapters.out;
 
+import br.com.autodoc.api.adapters.out.mapper.UsuarioEntityMapper;
 import br.com.autodoc.api.application.domain.Usuario;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
