@@ -1,22 +1,20 @@
-package br.com.autodoc.api.adapters.out.mapper;
+package br.com.autodoc.api.adapters.out.persistence.mapper;
 
-import br.com.autodoc.api.adapters.out.persistence.entities.UsuarioEntity;
-import br.com.autodoc.api.application.domain.Usuario;
+import br.com.autodoc.api.adapters.out.persistence.entity.ClienteEntity;
+import br.com.autodoc.api.application.domain.Cliente;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
-public interface UsuarioEntityMapper {
+public interface ClienteEntityMapper {
 
     //Dominio <> Entity
 
-    Usuario toDomain(UsuarioEntity usuarioEntity);
+    Cliente toDomain(ClienteEntity clienteEntity);
 
     @Mapping(target = "criadoEm", ignore = true)  //Quem preenche é o banco de dados
     @Mapping(target = "atualizadoEm", ignore = true)  //Quem preenche é o banco de dados
-    UsuarioEntity toEntity(Usuario usuario);
-
-
+    ClienteEntity toEntity(Cliente cliente);
 
 }

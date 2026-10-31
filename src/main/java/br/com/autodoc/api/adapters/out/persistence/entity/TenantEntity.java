@@ -1,4 +1,4 @@
-package br.com.autodoc.api.adapters.out.persistence.entities;
+package br.com.autodoc.api.adapters.out.persistence.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

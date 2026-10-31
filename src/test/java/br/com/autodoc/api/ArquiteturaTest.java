@@ -1,4 +1,4 @@
-package br.com.autodoc.api.Arquitetura;
+package br.com.autodoc.api;
 
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;

@@ -1,4 +1,4 @@
-package br.com.autodoc.api.adapters.in.mapper;
+package br.com.autodoc.api.adapters.in.web.mapper;
 
 import br.com.autodoc.api.adapters.in.web.dto.ClienteDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.ClienteDTOMapper;
