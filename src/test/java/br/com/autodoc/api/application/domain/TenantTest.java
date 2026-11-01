@@ -24,4 +24,10 @@ class TenantTest {
         assertEquals("A empresa esta inativa", exception.getMessage());
     }
 
+    @Test
+    void CnpjGuardaSoComNumeros(){
+        tenant.setCnpj("12.345.678/0001-90");
+        assertEquals("12345678000190", tenant.getCnpj());
+    }
+
 }

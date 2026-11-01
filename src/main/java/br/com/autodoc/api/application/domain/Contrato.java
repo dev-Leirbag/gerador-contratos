@@ -95,7 +95,7 @@ public class Contrato {
     }
 
     public void registrarErro(String motivo){
-        exigirStatus(StatusContrato.GERADO);
+        exigirStatus(StatusContrato.GERANDO);
         motivoErro = motivo;
         status = StatusContrato.ERRO;
     }
@@ -110,7 +110,7 @@ public class Contrato {
         status = StatusContrato.CANCELADO;
     }
 
-    public void exigirStatus(StatusContrato... permitidos){
+    private void exigirStatus(StatusContrato... permitidos){
         if (!List.of(permitidos).contains(status)){
             throw new RegraNegocioException(
                     "Não foi possivel fazer essa operação com um contrato " + status

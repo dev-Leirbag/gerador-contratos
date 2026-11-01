@@ -35,7 +35,6 @@ class ContratoTest {
     void aposUmErroPodeTentarGerarNovamente(){
 
         contrato.iniciarGeracao();
-        contrato.concluirGeracao("teste");
         contrato.registrarErro("erro");
         contrato.iniciarGeracao();
 
@@ -60,6 +59,34 @@ class ContratoTest {
         RegraNegocioException exception = assertThrows(RegraNegocioException.class, () -> contrato.cancelar());
 
         assertEquals("Não foi possivel fazer essa operação com um contrato " + contrato.getStatus(), exception.getMessage());
+    }
+
+    @Test
+    void podeCancelarUmContratoPendente(){
+
+        contrato.cancelar();
+
+        assertEquals(StatusContrato.CANCELADO, contrato.getStatus());
+    }
+
+    @Test
+    void podeCancelarUmContratoGerado(){
+
+        contrato.iniciarGeracao();
+        contrato.concluirGeracao("teste");
+        contrato.cancelar();
+
+        assertEquals(StatusContrato.CANCELADO, contrato.getStatus());
+    }
+
+    @Test
+    void podeCancelarUmContratoComErro(){
+
+        contrato.iniciarGeracao();
+        contrato.registrarErro("erro");
+        contrato.cancelar();
+
+        assertEquals(StatusContrato.CANCELADO, contrato.getStatus());
     }
 
 }

@@ -40,7 +40,7 @@ public class Tenant {
     }
 
     public void setCnpj(String cnpj) {
-        this.cnpj = (cnpj == null) ? null : cnpj.replaceAll("//D", "");
+        this.cnpj = (cnpj == null) ? null : cnpj.replaceAll("\\D", "");
     }
 
     public boolean getAtivo() {

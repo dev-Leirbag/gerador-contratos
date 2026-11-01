@@ -76,5 +76,17 @@ class ClienteTest {
        assertEquals("O cliente precisa ser maior de idade", exception.getMessage());
     }
 
+    @Test
+    void documentoNaoEhValido(){
+        cliente.setDataValidade(LocalDate.of(2026, 9, 28));
+        cliente.setDataNascimento(LocalDate.of(2008, 9, 29));
+
+        RegraNegocioException exception = assertThrows(
+                RegraNegocioException.class, () -> cliente.validarParaContrato(hoje)
+        );
+
+        assertEquals("O documento do cliente está vencido", exception.getMessage());
+    }
+
 
 }
