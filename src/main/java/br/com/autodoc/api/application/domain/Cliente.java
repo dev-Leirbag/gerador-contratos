@@ -1,8 +1,14 @@
 package br.com.autodoc.api.application.domain;
 
+import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
+
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.Period;
 
 public class Cliente {
+
+    public static final int MAIORIDADE = 18;
 
     private Long id;
     private String nomeCompleto;
@@ -54,7 +60,7 @@ public class Cliente {
     }
 
     public void setCpf(String cpf) {
-        this.cpf = cpf;
+        this.cpf = (cpf == null) ? null : cpf.replaceAll("\\D", "");
     }
 
     public String getRg() {
@@ -119,5 +125,24 @@ public class Cliente {
 
     public void setTenantId(Long tenantId) {
         this.tenantId = tenantId;
+    }
+
+    // Metodos
+
+    public int idade (Clock clock) {
+        return Period.between(dataNascimento, LocalDate.now((clock))).getYears();
+    }
+
+    public boolean isMaiorDeIdade (Clock clock) {
+        return idade(clock) >= MAIORIDADE;
+    }
+
+    public boolean isDocumentoValido(Clock clock){
+        return !dataValidade.isBefore(LocalDate.now(clock));
+    }
+
+    public void validarParaContrato(Clock clock){
+        if (!isMaiorDeIdade((clock))) throw new RegraNegocioException("O cliente precisa ser maior de idade");
+        if (!isDocumentoValido(clock)) throw new RegraNegocioException("O documento do cliente está vencido");
     }
 }
