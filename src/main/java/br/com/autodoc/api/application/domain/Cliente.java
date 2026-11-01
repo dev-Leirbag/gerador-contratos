@@ -60,7 +60,7 @@ public class Cliente {
     }
 
     public void setCpf(String cpf) {
-        this.cpf = (cpf == null) ? null : cpf.replace("//D", "");
+        this.cpf = (cpf == null) ? null : cpf.replaceAll("\\D", "");
     }
 
     public String getRg() {
