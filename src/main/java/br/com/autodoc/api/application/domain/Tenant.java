@@ -1,16 +1,18 @@
 package br.com.autodoc.api.application.domain;
 
+import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
+
 public class Tenant {
 
     private Long id; //Identificador unico da empresa
     private String nomeFantasia; // Nome comercial da empresa
     private String cnpj; // Cadastro Nacional da Pessoa Jurídica
-    private Boolean ativo; // Indica se a empresa esta com acesso liberado no sistema
+    private boolean ativo; // Indica se a empresa esta com acesso liberado no sistema
 
     public Tenant() {
     }
 
-    public Tenant(Long id, String nomeFantasia, String cnpj, Boolean ativo) {
+    public Tenant(Long id, String nomeFantasia, String cnpj, boolean ativo) {
         this.id = id;
         this.nomeFantasia = nomeFantasia;
         this.cnpj = cnpj;
@@ -38,14 +40,18 @@ public class Tenant {
     }
 
     public void setCnpj(String cnpj) {
-        this.cnpj = cnpj;
+        this.cnpj = (cnpj == null) ? null : cnpj.replaceAll("//D", "");
     }
 
-    public Boolean getAtivo() {
+    public boolean getAtivo() {
         return ativo;
     }
 
-    public void setAtivo(Boolean ativo) {
+    public void setAtivo(boolean ativo) {
         this.ativo = ativo;
+    }
+
+    public void validarAtivo(){
+        if (!ativo) throw new RegraNegocioException("A empresa esta inativa");
     }
 }

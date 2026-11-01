@@ -1,5 +1,9 @@
 package br.com.autodoc.api.application.domain;
 
+import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
+
+import java.util.List;
+
 public class Contrato {
 
     private Long id;
@@ -11,6 +15,15 @@ public class Contrato {
     private Long tenantId;
 
     public Contrato() {
+    }
+
+    public static Contrato novo(String tipoContrato, Long clienteId, Long tenantId){
+        Contrato c = new Contrato();
+        c.tipoContrato = tipoContrato;
+        c.clienteId = clienteId;
+        c.tenantId = tenantId;
+        c.status = StatusContrato.PENDENTE;
+        return c;
     }
 
     public Long getId() {
@@ -67,6 +80,42 @@ public class Contrato {
 
     public void setTenantId(Long tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public void iniciarGeracao(){
+        exigirStatus(StatusContrato.PENDENTE, StatusContrato.ERRO);
+        status = StatusContrato.GERANDO;
+        motivoErro = null;
+    }
+
+    public void concluirGeracao(String chavePdf){
+        exigirStatus(StatusContrato.GERANDO);
+        this.chavePdf = chavePdf;
+        status = StatusContrato.GERADO;
+    }
+
+    public void registrarErro(String motivo){
+        exigirStatus(StatusContrato.GERADO);
+        motivoErro = motivo;
+        status = StatusContrato.ERRO;
+    }
+
+    public void marcarComoAssinado(){
+        exigirStatus(StatusContrato.GERADO);
+        status = StatusContrato.ASSINADO;
+    }
+
+    public void cancelar(){
+        exigirStatus(StatusContrato.PENDENTE, StatusContrato.GERADO, StatusContrato.ERRO);
+        status = StatusContrato.CANCELADO;
+    }
+
+    public void exigirStatus(StatusContrato... permitidos){
+        if (!List.of(permitidos).contains(status)){
+            throw new RegraNegocioException(
+                    "Não foi possivel fazer essa operação com um contrato " + status
+            );
+        }
     }
 }
 
