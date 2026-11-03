@@ -7,7 +7,6 @@ import java.util.Optional;
 
 public interface TenantJpaRepository extends JpaRepository<TenantEntity, Long> {
 
-    Optional<TenantEntity> findById(Long id);
     boolean existsByCnpj(String cnpj);
 
 }

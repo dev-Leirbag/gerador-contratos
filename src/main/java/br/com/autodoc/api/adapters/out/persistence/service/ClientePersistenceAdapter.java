@@ -5,7 +5,7 @@ import br.com.autodoc.api.adapters.out.persistence.mapper.ClienteEntityMapper;
 import br.com.autodoc.api.adapters.out.persistence.repository.ClienteJpaRepository;
 import br.com.autodoc.api.application.domain.Cliente;
 import br.com.autodoc.api.application.domain.Pagina;
-import br.com.autodoc.api.ports.out.ClienteRepositoryPort;
+import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;

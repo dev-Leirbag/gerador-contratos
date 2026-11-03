@@ -6,10 +6,11 @@ import br.com.autodoc.api.adapters.out.persistence.repository.ContratoJpaReposit
 import br.com.autodoc.api.application.domain.Contrato;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.StatusContrato;
-import br.com.autodoc.api.ports.out.ContratoRepositoryPort;
+import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -40,14 +41,14 @@ public class ContratoPersistenceAdapter implements ContratoRepositoryPort {
 
         if (status == null) {
             Page<ContratoEntity> page = contratoRepository.findAllByTenantId(
-                    tenantId, PageRequest.of(pagina, tamanho));
+                    tenantId, PageRequest.of(pagina, tamanho, Sort.by("id")));
             return new Pagina<>(
                     page.map(contratoEntityMapper::toDomain).getContent(), pagina, tamanho, page.getTotalElements()
             );
         }
 
         Page<ContratoEntity> page = contratoRepository.findAllByTenantIdAndStatus(
-                tenantId, status.name(), PageRequest.of(pagina, tamanho));
+                tenantId, status, PageRequest.of(pagina, tamanho, Sort.by("id")));
         return new Pagina<>(
                 page.map(contratoEntityMapper::toDomain).getContent(), pagina, tamanho, page.getTotalElements()
         );

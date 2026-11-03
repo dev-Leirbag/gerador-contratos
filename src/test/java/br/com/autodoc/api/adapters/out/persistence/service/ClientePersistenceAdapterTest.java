@@ -3,11 +3,11 @@ package br.com.autodoc.api.adapters.out.persistence.service;
 import br.com.autodoc.api.TesteIntegracaoBase;
 import br.com.autodoc.api.application.domain.Cliente;
 import br.com.autodoc.api.application.domain.Tenant;
-import br.com.autodoc.api.ports.out.ClienteRepositoryPort;
-import br.com.autodoc.api.ports.out.TenantRepositoryPort;
-import jakarta.transaction.Transactional;
+import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
+import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 
@@ -54,7 +54,7 @@ class ClientePersistenceAdapterTest extends TesteIntegracaoBase {
         assertThrows(Exception.class, () -> clientes.salvar(cliente("João", "12345678909", empresaA.getId())));
     }
 
-    // ---------- helpers: só montam objetos de teste. Você escreve estes dois. ----------
+    // ---------- helpers: só montam objetos de teste.
 
     private Tenant tenant(String nomeFantasia, String cnpj) {
         Tenant t = new Tenant();

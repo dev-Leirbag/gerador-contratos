@@ -1,4 +1,4 @@
-package br.com.autodoc.api.ports.out;
+package br.com.autodoc.api.application.ports.out;
 
 import br.com.autodoc.api.application.domain.Cliente;
 import br.com.autodoc.api.application.domain.Pagina;

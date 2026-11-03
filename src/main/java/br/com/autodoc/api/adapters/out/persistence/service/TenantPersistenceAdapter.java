@@ -4,7 +4,7 @@ import br.com.autodoc.api.adapters.out.persistence.entity.TenantEntity;
 import br.com.autodoc.api.adapters.out.persistence.mapper.TenantEntityMapper;
 import br.com.autodoc.api.adapters.out.persistence.repository.TenantJpaRepository;
 import br.com.autodoc.api.application.domain.Tenant;
-import br.com.autodoc.api.ports.out.TenantRepositoryPort;
+import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

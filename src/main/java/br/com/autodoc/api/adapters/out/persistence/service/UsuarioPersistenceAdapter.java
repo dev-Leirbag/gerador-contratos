@@ -4,7 +4,7 @@ import br.com.autodoc.api.adapters.out.persistence.entity.UsuarioEntity;
 import br.com.autodoc.api.adapters.out.persistence.mapper.UsuarioEntityMapper;
 import br.com.autodoc.api.adapters.out.persistence.repository.UsuarioJpaRepository;
 import br.com.autodoc.api.application.domain.Usuario;
-import br.com.autodoc.api.ports.out.UsuarioRepositoryPort;
+import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
