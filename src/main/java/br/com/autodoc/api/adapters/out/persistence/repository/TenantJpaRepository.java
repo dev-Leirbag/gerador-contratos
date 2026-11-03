@@ -3,5 +3,11 @@ package br.com.autodoc.api.adapters.out.persistence.repository;
 import br.com.autodoc.api.adapters.out.persistence.entity.TenantEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface TenantRepository extends JpaRepository<TenantEntity, Long> {
+import java.util.Optional;
+
+public interface TenantJpaRepository extends JpaRepository<TenantEntity, Long> {
+
+    Optional<TenantEntity> findById(Long id);
+    boolean existsByCnpj(String cnpj);
+
 }

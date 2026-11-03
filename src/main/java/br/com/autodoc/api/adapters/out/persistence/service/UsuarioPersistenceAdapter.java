@@ -1,0 +1,36 @@
+package br.com.autodoc.api.adapters.out.persistence.service;
+
+import br.com.autodoc.api.adapters.out.persistence.entity.UsuarioEntity;
+import br.com.autodoc.api.adapters.out.persistence.mapper.UsuarioEntityMapper;
+import br.com.autodoc.api.adapters.out.persistence.repository.UsuarioJpaRepository;
+import br.com.autodoc.api.application.domain.Usuario;
+import br.com.autodoc.api.ports.out.UsuarioRepositoryPort;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.util.Optional;
+
+@Component
+@RequiredArgsConstructor
+public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
+
+    private final UsuarioJpaRepository usuarioJpaRepository;
+    private final UsuarioEntityMapper usuarioEntityMapper;
+
+    @Override
+    public Usuario salvar(Usuario usuario) {
+        UsuarioEntity usuarioEntity = usuarioJpaRepository.save(usuarioEntityMapper.toEntity(usuario));
+        return usuarioEntityMapper.toDomain(usuarioEntity);
+    }
+
+    @Override
+    public Optional<Usuario> buscarPorEmail(String email) {
+        return usuarioJpaRepository.findByEmail(email)
+                .map(usuarioEntityMapper::toDomain);
+    }
+
+    @Override
+    public boolean existeEmail(String email) {
+        return usuarioJpaRepository.existsByEmail(email);
+    }
+}
