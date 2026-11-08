@@ -1,0 +1,41 @@
+package br.com.autodoc.api.infra.config;
+
+import br.com.autodoc.api.adapters.in.service.ClienteService;
+import br.com.autodoc.api.adapters.in.service.TenantService;
+import br.com.autodoc.api.adapters.in.web.mapper.ClienteDTOMapper;
+import br.com.autodoc.api.adapters.in.web.mapper.ContratoDTOMapper;
+import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
+import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
+import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
+import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
+import br.com.autodoc.api.application.service.ClienteServiceImpl;
+import br.com.autodoc.api.application.service.TenantServiceImpl;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.time.Clock;
+import java.time.ZoneId;
+
+@Configuration
+public class ServicesConfig {
+
+    @Bean
+    Clock clock() {
+        return Clock.system(ZoneId.of("America/Sao_Paulo"));
+    }
+
+    @Bean
+    ClienteService clienteService(ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, ClienteDTOMapper clienteDTOMapper){
+        return new ClienteServiceImpl(clienteRepositoryPort, tenantRepositoryPort, clienteDTOMapper);
+    }
+
+    @Bean
+    TenantService tenantService(TenantRepositoryPort tenantRepositoryPort, TenantDTOMapper tenantDTOMapper){
+        return new TenantServiceImpl(tenantRepositoryPort, tenantDTOMapper);
+    }
+
+    @Bean
+    ContratoService contratoService (ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, ContratoDTOMapper contratoDTOMapper, Clock clock){
+        return new ContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort, contratoDTOMapper, clock);
+    }
+}
