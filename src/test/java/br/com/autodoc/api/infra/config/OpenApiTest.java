@@ -8,9 +8,11 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,6 +59,16 @@ class OpenApiTest extends TesteIntegracaoBase {
     void aPaginaDoSwaggerAbreSemToken() throws Exception {
         mockMvc.perform(get("/swagger-ui/index.html"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void depoisDoLoginOTokenEAutorizadoSozinho() throws Exception {
+        // a configuração da página do Swagger leva o interceptador que autoriza o token depois do login
+        mockMvc.perform(get("/swagger-ui/swagger-initializer.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("responseInterceptor")))
+                .andExpect(content().string(containsString("/auth/login")))
+                .andExpect(content().string(containsString("window.ui.preauthorizeApiKey('token', resposta.body.token)")));
     }
 
     @Test

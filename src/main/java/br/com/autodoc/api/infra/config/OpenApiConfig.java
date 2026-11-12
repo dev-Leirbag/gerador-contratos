@@ -11,6 +11,12 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.tags.Tag;
 import org.springdoc.core.customizers.OperationCustomizer;
+import org.springdoc.core.properties.SwaggerUiConfigProperties;
+import org.springdoc.core.properties.SwaggerUiOAuthProperties;
+import org.springdoc.core.providers.ObjectMapperProvider;
+import org.springdoc.webmvc.ui.SwaggerIndexTransformer;
+import org.springdoc.webmvc.ui.SwaggerWelcomeCommon;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -38,6 +44,20 @@ public class OpenApiConfig {
                 .components(new Components().addSecuritySchemes("token",
                         new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
                 .addSecurityItem(new SecurityRequirement().addList("token"));
+    }
+
+    /**
+     * Depois do login, o token é carregado sozinho em todas as abas (ver SwaggerTokenAutomaticoTransformer).
+     * Só existe quando o Swagger está ligado: desligado, o springdoc nem cria as peças que ele usa.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "springdoc.swagger-ui.enabled", havingValue = "true", matchIfMissing = true)
+    SwaggerIndexTransformer swaggerTokenAutomatico(SwaggerUiConfigProperties swaggerUiConfigProperties,
+                                                   SwaggerUiOAuthProperties swaggerUiOAuthProperties,
+                                                   SwaggerWelcomeCommon swaggerWelcomeCommon,
+                                                   ObjectMapperProvider objectMapperProvider) {
+        return new SwaggerTokenAutomaticoTransformer(swaggerUiConfigProperties, swaggerUiOAuthProperties,
+                swaggerWelcomeCommon, objectMapperProvider);
     }
 
     /**
