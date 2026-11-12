@@ -5,6 +5,7 @@ import br.com.autodoc.api.adapters.in.web.dto.UsuarioDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
+import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
@@ -31,7 +32,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuarioDomain = usuarioDTOMapper.toDomain(usuario);
 
         if(usuarioRepositoryPort.existeEmail(usuarioDomain.getEmail())){
-            throw new RuntimeException("Já existe um usuário cadastrado com o e-mail informado.");
+            throw new RegraNegocioException("Já existe um usuário cadastrado com o e-mail informado.");
         }
 
         usuarioDomain.setTenantId(tenantId);
@@ -43,7 +44,7 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     private void validaEmpresaAtiva(Long tenantId) {
         Tenant tenant = tenantRepositoryPort.buscarPorId(tenantId)
-                .orElseThrow(() -> new RuntimeException("Empresa não encontrada."));
+                .orElseThrow(() -> new RegraNegocioException("Empresa não encontrada."));
 
         tenant.validarAtivo();
     }
