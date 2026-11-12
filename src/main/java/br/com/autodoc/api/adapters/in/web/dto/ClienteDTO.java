@@ -20,7 +20,7 @@ public class ClienteDTO {
     private String nomeCompleto;
 
     @CPF(message = "O CPF informado é inválido")
-    @NotBlank
+    @NotBlank(message = "O CPF é obrigatório")
     private String cpf;
 
     @NotBlank(message = "O RG é obrigatório")

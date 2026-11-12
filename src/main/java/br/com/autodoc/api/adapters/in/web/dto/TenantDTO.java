@@ -17,7 +17,7 @@ public class TenantDTO {
     @NotBlank(message = "O nome fantasia é obrigatório")
     private String nomeFantasia; // Nome comercial da empresa
 
-    @NotBlank
+    @NotBlank(message = "O CNPJ é obrigatório")
     @CNPJ(message = "O CNPJ informado é inválido")
     private String cnpj; // Cadastro Nacional da Pessoa Jurídica
 
