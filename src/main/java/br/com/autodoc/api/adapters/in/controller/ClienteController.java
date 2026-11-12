@@ -4,6 +4,7 @@ import br.com.autodoc.api.adapters.in.service.ClienteService;
 import br.com.autodoc.api.adapters.in.web.dto.ClienteDTO;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 
+@Tag(name = "Cliente")
 @RestController
 @RequestMapping("/clientes")
 @RequiredArgsConstructor

@@ -3,6 +3,7 @@ package br.com.autodoc.api.adapters.in.controller;
 import br.com.autodoc.api.adapters.in.service.UsuarioService;
 import br.com.autodoc.api.adapters.in.web.dto.UsuarioDTO;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 
+@Tag(name = "Usuário")
 @RestController
 @RequestMapping("/usuarios")
 @RequiredArgsConstructor

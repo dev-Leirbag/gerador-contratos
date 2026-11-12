@@ -21,10 +21,12 @@ Os dados de cada empresa ficam isolados: toda tabela tem `tenant_id`, e uma empr
 | Framework | Spring Boot 4.0.8 (Web MVC, Data JPA, Security, Validation) |
 | Banco de dados | PostgreSQL 17, local com Docker Compose |
 | Migrations | Flyway |
+| Segurança | Spring Security com JWT (OAuth2 Resource Server) |
+| Documentação | springdoc-openapi (Swagger UI, só no profile `dev`) |
 | Produtividade | Lombok, MapStruct 1.5.5 |
 | Testes | JUnit 5 e Testcontainers (PostgreSQL de verdade nos testes) |
 | CI | GitHub Actions |
-| Planejado | JWT, OCR na AWS (Textract/Rekognition), JasperReports, AWS S3, OpenAPI/Swagger |
+| Planejado | OCR na AWS (Textract/Rekognition), JasperReports, AWS S3 |
 
 ## 🏛️ Arquitetura
 
@@ -138,6 +140,16 @@ Content-Type: application/json
 ```
 
 A resposta traz o `token`. Mande-o nas outras chamadas, no header `Authorization: Bearer <token>`, junto com o `X-Tenant-Id` da empresa (por enquanto o tenant vem desse header; depois virá do próprio token).
+
+### 5. Swagger (só no profile `dev`)
+
+Com a aplicação rodando no profile `dev`, abra **http://localhost:8082/swagger-ui.html**. Os endpoints ficam separados em abas: **Login**, **Empresa**, **Usuário**, **Cliente** e **Contrato**.
+
+1. Na aba **Login**, execute o `POST /auth/login`.
+2. Pronto: o token da resposta já vale para todas as abas (não precisa colar no **Authorize**) e continua valendo se você recarregar a página.
+3. Nas outras abas, preencha o campo `X-Tenant-Id` com o id da empresa e execute.
+
+Fora do profile `dev`, o Swagger fica desligado (a página devolve 404).
 
 ## 🧪 Testes
 
