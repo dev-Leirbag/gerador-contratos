@@ -19,11 +19,11 @@ public class UsuarioDTO {
     @NotBlank(message = "O nome é obrigatório")
     private String nome;
 
-    @NotBlank
+    @NotBlank(message = "O email é obrigatório")
     @Email(message = "O email informado é inválido")
     private String email;
 
-    @NotBlank
+    @NotBlank(message = "A senha é obrigatória")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String senha;
 
