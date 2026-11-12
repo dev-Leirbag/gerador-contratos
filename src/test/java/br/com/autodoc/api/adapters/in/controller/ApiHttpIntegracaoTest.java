@@ -5,23 +5,27 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Percorre a API de verdade (controller → service → mapper → banco), com o profile dev
- * (que libera as rotas) e o tenant vindo do header X-Tenant-Id.
+ * Percorre a API de verdade (controller → service → mapper → banco), autenticado como ADMIN
+ * e com o tenant vindo do header X-Tenant-Id.
+ *
+ * O login em si (gerar e validar o token) é testado no AutenticacaoTest. Aqui o jwt() do
+ * spring-security-test entrega um usuário já autenticado, para o teste focar no fluxo da API.
  */
 @AutoConfigureMockMvc
-@ActiveProfiles("dev")
 @Transactional   // desfaz os dados no fim do teste (o CNPJ da empresa é UNIQUE)
 class ApiHttpIntegracaoTest extends TesteIntegracaoBase {
 
@@ -30,12 +34,12 @@ class ApiHttpIntegracaoTest extends TesteIntegracaoBase {
 
     @Test
     void percorreOFluxoDeUmContratoPelaApi() throws Exception {
-        // 1. cadastra duas empresas (a rota não precisa de header)
+        // 1. cadastra duas empresas
         String empresaA = cadastraEmpresa("Empresa A", "11222333000181");
         String empresaB = cadastraEmpresa("Empresa B", "11444777000161");
 
         // 2. cadastra um usuário na empresa A: a resposta nunca devolve a senha
-        mockMvc.perform(post("/usuarios")
+        mockMvc.perform(post("/usuarios").with(comoAdmin())
                         .header("X-Tenant-Id", empresaA)
                         .contentType(APPLICATION_JSON)
                         .content("""
@@ -46,7 +50,7 @@ class ApiHttpIntegracaoTest extends TesteIntegracaoBase {
                 .andExpect(jsonPath("$.senha").doesNotExist());
 
         // 3. cadastra um cliente na empresa A
-        MvcResult cliente = mockMvc.perform(post("/clientes")
+        MvcResult cliente = mockMvc.perform(post("/clientes").with(comoAdmin())
                         .header("X-Tenant-Id", empresaA)
                         .contentType(APPLICATION_JSON)
                         .content("""
@@ -60,7 +64,7 @@ class ApiHttpIntegracaoTest extends TesteIntegracaoBase {
         String clienteId = idDe(cliente);
 
         // 4. cria um contrato para o cliente: nasce PENDENTE
-        MvcResult contrato = mockMvc.perform(post("/contratos")
+        MvcResult contrato = mockMvc.perform(post("/contratos").with(comoAdmin())
                         .header("X-Tenant-Id", empresaA)
                         .contentType(APPLICATION_JSON)
                         .content("{ \"tipoContrato\": \"PRESTACAO_SERVICO\", \"clienteId\": " + clienteId + " }"))
@@ -70,26 +74,26 @@ class ApiHttpIntegracaoTest extends TesteIntegracaoBase {
         String contratoId = idDe(contrato);
 
         // 5. a empresa A enxerga o contrato na lista; a empresa B não
-        mockMvc.perform(get("/contratos").header("X-Tenant-Id", empresaA).param("status", "PENDENTE"))
+        mockMvc.perform(get("/contratos").with(comoAdmin()).header("X-Tenant-Id", empresaA).param("status", "PENDENTE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.itens[0].id").value(Integer.parseInt(contratoId)));
 
-        mockMvc.perform(get("/contratos").header("X-Tenant-Id", empresaB))
+        mockMvc.perform(get("/contratos").with(comoAdmin()).header("X-Tenant-Id", empresaB))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(0));
 
         // 6. cancela o contrato
-        mockMvc.perform(post("/contratos/" + contratoId + "/cancelar").header("X-Tenant-Id", empresaA))
+        mockMvc.perform(post("/contratos/" + contratoId + "/cancelar").with(comoAdmin()).header("X-Tenant-Id", empresaA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELADO"));
 
         // 7. a busca por id e a listagem de clientes também funcionam
-        mockMvc.perform(get("/contratos/" + contratoId).header("X-Tenant-Id", empresaA))
+        mockMvc.perform(get("/contratos/" + contratoId).with(comoAdmin()).header("X-Tenant-Id", empresaA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELADO"));
 
-        mockMvc.perform(get("/clientes").header("X-Tenant-Id", empresaA))
+        mockMvc.perform(get("/clientes").with(comoAdmin()).header("X-Tenant-Id", empresaA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.itens[0].nomeCompleto").value("Maria da Silva"));
@@ -97,8 +101,13 @@ class ApiHttpIntegracaoTest extends TesteIntegracaoBase {
 
     // ---------- helpers ----------
 
+    // Um usuário já autenticado com o perfil ADMIN (sem passar pelo login)
+    private RequestPostProcessor comoAdmin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    }
+
     private String cadastraEmpresa(String nomeFantasia, String cnpj) throws Exception {
-        MvcResult resultado = mockMvc.perform(post("/tenants")
+        MvcResult resultado = mockMvc.perform(post("/tenants").with(comoAdmin())
                         .contentType(APPLICATION_JSON)
                         .content("{ \"nomeFantasia\": \"" + nomeFantasia + "\", \"cnpj\": \"" + cnpj + "\", \"ativo\": true }"))
                 .andExpect(status().isCreated())
