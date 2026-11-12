@@ -86,9 +86,11 @@ DATABASE_USER=seu_usuario
 DATABASE_PASSWORD=sua_senha
 SERVER_PORT=8082
 SPRING_PROFILES_ACTIVE=dev
+JWT_SEGREDO=troque-por-um-segredo-com-pelo-menos-32-caracteres
+ADMIN_SENHA_INICIAL=troque-por-uma-senha
 ```
 
-O `.env` está no `.gitignore`, então **nunca vai para o GitHub**. O Docker Compose lê esse arquivo para criar o usuário e a senha do banco.
+O `.env` está no `.gitignore`, então **nunca vai para o GitHub**. O `JWT_SEGREDO` assina os tokens de login (mínimo de 32 caracteres) e o `ADMIN_SENHA_INICIAL` é a senha do primeiro usuário, criado só no profile `dev`. O Docker Compose lê esse arquivo para criar o usuário e a senha do banco.
 
 > A porta é **5431**, e não a 5432 padrão, para não brigar com um PostgreSQL que já esteja instalado na máquina.
 
@@ -112,6 +114,8 @@ O Spring **não lê o `.env` sozinho**. Passe as mesmas variáveis para a aplica
   $env:DATABASE_USER="seu_usuario"
   $env:DATABASE_PASSWORD="sua_senha"
   $env:SPRING_PROFILES_ACTIVE="dev"
+  $env:JWT_SEGREDO="troque-por-um-segredo-com-pelo-menos-32-caracteres"
+  $env:ADMIN_SENHA_INICIAL="troque-por-uma-senha"
   .\mvnw.cmd spring-boot:run
   ```
 
@@ -122,7 +126,18 @@ A API sobe em `http://localhost:8082`. Ao iniciar:
 
 No perfil `dev`, o SQL gerado aparece no log (`spring.jpa.show-sql=true`).
 
-> O Spring Security já está no projeto, mas ainda não foi configurado (isso vem na task de JWT). Por enquanto, qualquer endpoint pede login com o usuário `user` e a senha gerada que aparece no log, na linha `Using generated security password`.
+### 4. Faça login
+
+Todos os endpoints exigem um token, menos o de login. No profile `dev`, a aplicação cria na subida a empresa "Empresa Teste" e o usuário `admin@teste.com` (perfil ADMIN), com a senha do `ADMIN_SENHA_INICIAL`.
+
+```http
+POST http://localhost:8082/auth/login
+Content-Type: application/json
+
+{ "email": "admin@teste.com", "senha": "<a senha do ADMIN_SENHA_INICIAL>" }
+```
+
+A resposta traz o `token`. Mande-o nas outras chamadas, no header `Authorization: Bearer <token>`, junto com o `X-Tenant-Id` da empresa (por enquanto o tenant vem desse header; depois virá do próprio token).
 
 ## 🧪 Testes
 
@@ -197,7 +212,8 @@ O board é a fonte da verdade. Este é o resumo:
 - [ ] Ports e adapters de persistência, com isolamento por tenant
 - [ ] Casos de uso
 - [ ] Controllers REST, tratamento de erros e documentação com Swagger
-- [ ] Login com JWT e isolamento multi-tenant a partir do token
+- [x] Login com JWT
+- [ ] Isolamento multi-tenant a partir do token
 - [ ] OCR do documento (AWS) e endpoint de upload
 - [ ] Contrato em PDF (JasperReports), armazenamento no S3 e o fluxo completo
 - [ ] Adapters gratuitos, para quando os créditos da AWS acabarem

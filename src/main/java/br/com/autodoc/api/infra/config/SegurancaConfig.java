@@ -1,0 +1,65 @@
+package br.com.autodoc.api.infra.config;
+
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.web.SecurityFilterChain;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+
+import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.security.config.http.SessionCreationPolicy.STATELESS;
+
+@Configuration
+@EnableMethodSecurity   // permite usar @PreAuthorize("hasRole('ADMIN')") nos controllers
+public class SegurancaConfig {
+
+    @Bean
+    SecurityFilterChain filtros(HttpSecurity http) throws Exception {
+        return http
+                .csrf(csrf -> csrf.disable())                                     // API com token, sem cookies
+                .sessionManagement(sessao -> sessao.sessionCreationPolicy(STATELESS)) // sem sessão no servidor
+                .authorizeHttpRequests(autorizacao -> autorizacao
+                        .requestMatchers(POST, "/auth/login").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(servidor -> servidor.jwt(jwt -> jwt.jwtAuthenticationConverter(perfilComoRole())))
+                .build();
+    }
+
+    @Bean
+    SecretKey chaveJwt(@Value("${app.jwt.segredo}") String segredo) {
+        return new SecretKeySpec(segredo.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey chaveJwt) {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(chaveJwt));
+    }
+
+    @Bean
+    JwtDecoder jwtDecoder(SecretKey chaveJwt) {
+        return NimbusJwtDecoder.withSecretKey(chaveJwt).build();
+    }
+
+    // Transforma a claim "perfil": "ADMIN" em ROLE_ADMIN, que é o que o hasRole('ADMIN') procura
+    private JwtAuthenticationConverter perfilComoRole() {
+        JwtGrantedAuthoritiesConverter conversor = new JwtGrantedAuthoritiesConverter();
+        conversor.setAuthoritiesClaimName("perfil");
+        conversor.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
+        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(conversor);
+        return jwtAuthenticationConverter;
+    }
+}
