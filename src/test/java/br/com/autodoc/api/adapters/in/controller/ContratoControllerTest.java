@@ -1,0 +1,137 @@
+package br.com.autodoc.api.adapters.in.controller;
+
+import br.com.autodoc.api.adapters.in.service.ContratoService;
+import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
+import br.com.autodoc.api.application.domain.Pagina;
+import br.com.autodoc.api.application.domain.StatusContrato;
+import br.com.autodoc.api.application.ports.out.TenantAtualPort;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(ContratoController.class)
+@AutoConfigureMockMvc(addFilters = false)   // desliga o Spring Security neste teste
+class ContratoControllerTest {
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @MockitoBean
+    ContratoService contratoService;
+
+    @MockitoBean
+    TenantAtualPort tenantAtualPort;
+
+    @BeforeEach
+    void setUp() {
+        when(tenantAtualPort.tenantId()).thenReturn(1L);
+    }
+
+    @Test
+    void criacaoValidaDevolve201() throws Exception {
+        when(contratoService.criar(any(ContratoDTO.class), eq(1L)))
+                .thenReturn(contratoDTO(10L, StatusContrato.PENDENTE));
+
+        mockMvc.perform(post("/contratos")
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                { "tipoContrato": "PRESTACAO_SERVICO", "clienteId": 5 }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDENTE"));
+    }
+
+    @Test
+    void criacaoSemClienteDevolve400() throws Exception {
+        mockMvc.perform(post("/contratos")
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                { "tipoContrato": "PRESTACAO_SERVICO" }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(contratoService);
+    }
+
+    @Test
+    void buscaContratoPorId() throws Exception {
+        when(contratoService.buscarPorId(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.PENDENTE));
+
+        mockMvc.perform(get("/contratos/10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.tipoContrato").value("PRESTACAO_SERVICO"));
+    }
+
+    @Test
+    void listaContratosFiltrandoPorStatus() throws Exception {
+        when(contratoService.listar(1L, StatusContrato.GERADO, 0, 20))
+                .thenReturn(new Pagina<>(List.of(contratoDTO(10L, StatusContrato.GERADO)), 0, 20, 1L));
+
+        mockMvc.perform(get("/contratos").param("status", "GERADO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[0].status").value("GERADO"))
+                .andExpect(jsonPath("$.total").value(1));
+    }
+
+    @Test
+    void listarSemStatusNaoFiltra() throws Exception {
+        when(contratoService.listar(1L, null, 0, 20)).thenReturn(new Pagina<>(List.of(), 0, 20, 0L));
+
+        mockMvc.perform(get("/contratos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+
+        verify(contratoService).listar(1L, null, 0, 20);   // o status opcional chega como null
+    }
+
+    @Test
+    void statusInvalidoNaListagemDevolve400() throws Exception {
+        mockMvc.perform(get("/contratos").param("status", "XPTO"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(contratoService);
+    }
+
+    @Test
+    void cancelaContrato() throws Exception {
+        when(contratoService.cancelar(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.CANCELADO));
+
+        mockMvc.perform(post("/contratos/10/cancelar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADO"));
+    }
+
+    @Test
+    void assinaContrato() throws Exception {
+        when(contratoService.assinar(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.ASSINADO));
+
+        mockMvc.perform(post("/contratos/10/assinar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ASSINADO"));
+    }
+
+    // ---------- helper ----------
+
+    private ContratoDTO contratoDTO(Long id, StatusContrato status) {
+        ContratoDTO dto = new ContratoDTO();
+        dto.setId(id);
+        dto.setTipoContrato("PRESTACAO_SERVICO");
+        dto.setStatus(status);
+        dto.setClienteId(5L);
+        return dto;
+    }
+}

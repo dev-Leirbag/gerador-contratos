@@ -1,0 +1,49 @@
+package br.com.autodoc.api.adapters.in.controller;
+
+import br.com.autodoc.api.adapters.in.service.ContratoService;
+import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
+import br.com.autodoc.api.application.domain.Pagina;
+import br.com.autodoc.api.application.domain.StatusContrato;
+import br.com.autodoc.api.application.ports.out.TenantAtualPort;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+
+@RestController
+@RequestMapping("/contratos")
+@RequiredArgsConstructor
+public class ContratoController {
+
+    private final ContratoService contratoService;
+    private final TenantAtualPort tenantAtualPort;
+
+    @PostMapping
+    public ResponseEntity<ContratoDTO> criar(@RequestBody @Valid ContratoDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(contratoService.criar(dto, tenantAtualPort.tenantId()));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ContratoDTO> buscarPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(contratoService.buscarPorId(id, tenantAtualPort.tenantId()));
+    }
+
+    @GetMapping
+    public ResponseEntity<Pagina<ContratoDTO>> listar(@RequestParam(required = false) StatusContrato status,
+                                      @RequestParam(defaultValue = "0") int pagina,
+                                      @RequestParam(defaultValue = "20") int tamanho) {
+        return ResponseEntity.ok(contratoService.listar(tenantAtualPort.tenantId(), status, pagina, tamanho));
+    }
+
+    @PostMapping("/{id}/cancelar")
+    public ResponseEntity<ContratoDTO> cancelar(@PathVariable Long id) {
+        return ResponseEntity.ok(contratoService.cancelar(id, tenantAtualPort.tenantId()));
+    }
+
+    @PostMapping("/{id}/assinar")
+    public ResponseEntity<ContratoDTO> assinar(@PathVariable Long id) {
+        return ResponseEntity.ok(contratoService.assinar(id, tenantAtualPort.tenantId()));
+    }
+}
