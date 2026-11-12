@@ -1,5 +1,6 @@
 package br.com.autodoc.api.adapters.in.web;
 
+import br.com.autodoc.api.application.domain.exceptions.CredenciaisInvalidasException;
 import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -42,6 +44,18 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
                         "mensagem", Objects.requireNonNullElse(erro.getDefaultMessage(), "Valor inválido")))
                 .toList());
         return ResponseEntity.badRequest().body(problema);
+    }
+
+    // 401: e-mail ou senha errados no login
+    @ExceptionHandler(CredenciaisInvalidasException.class)
+    ProblemDetail credenciaisInvalidas(CredenciaisInvalidasException ex) {
+        return problema(UNAUTHORIZED, "Não autorizado", ex.getMessage());
+    }
+
+    // 403: logado, mas sem o perfil exigido (@PreAuthorize). Sem este handler, cairia no genérico e viraria 500.
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail acessoNegado(AccessDeniedException ex) {
+        return problema(FORBIDDEN, "Acesso negado", "Você não tem permissão para esta operação");
     }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)

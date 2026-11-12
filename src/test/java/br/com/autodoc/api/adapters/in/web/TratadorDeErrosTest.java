@@ -2,6 +2,7 @@ package br.com.autodoc.api.adapters.in.web;
 
 import br.com.autodoc.api.adapters.in.controller.ClienteController;
 import br.com.autodoc.api.adapters.in.service.ClienteService;
+import br.com.autodoc.api.application.domain.exceptions.CredenciaisInvalidasException;
 import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -64,6 +66,25 @@ class TratadorDeErrosTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos[0].campo").value("cpf"))
                 .andExpect(jsonPath("$.campos[0].mensagem").value("O CPF é obrigatório"));
+    }
+
+    @Test
+    void credenciaisInvalidasDevolve401() throws Exception {
+        when(clienteService.buscarPorId(1L, 1L)).thenThrow(new CredenciaisInvalidasException());
+
+        mockMvc.perform(get("/clientes/1"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Não autorizado"))
+                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos"));
+    }
+
+    @Test
+    void acessoNegadoDevolve403EnaoCaiNoErroInesperado() throws Exception {
+        when(clienteService.buscarPorId(1L, 1L)).thenThrow(new AccessDeniedException("negado"));
+
+        mockMvc.perform(get("/clientes/1"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
     }
 
     @Test

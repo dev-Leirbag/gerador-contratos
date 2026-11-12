@@ -1,5 +1,6 @@
 package br.com.autodoc.api.infra.config;
 
+import br.com.autodoc.api.adapters.in.service.AutenticacaoService;
 import br.com.autodoc.api.adapters.in.service.ClienteService;
 import br.com.autodoc.api.adapters.in.service.ContratoService;
 import br.com.autodoc.api.adapters.in.service.TenantService;
@@ -10,9 +11,11 @@ import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
 import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
+import br.com.autodoc.api.application.ports.out.GeradorTokenPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
+import br.com.autodoc.api.application.service.AutenticacaoServiceImpl;
 import br.com.autodoc.api.application.service.ClienteServiceImpl;
 import br.com.autodoc.api.application.service.ContratoServiceImpl;
 import br.com.autodoc.api.application.service.TenantServiceImpl;
@@ -49,5 +52,10 @@ public class ServicesConfig {
     @Bean
     UsuarioService usuarioService(UsuarioRepositoryPort usuarioRepositoryPort, TenantRepositoryPort tenantRepositoryPort, CriptografiaSenhaPort criptografiaSenhaPort, UsuarioDTOMapper usuarioDTOMapper){
         return new UsuarioServiceImpl(usuarioRepositoryPort, tenantRepositoryPort, criptografiaSenhaPort, usuarioDTOMapper);
+    }
+
+    @Bean
+    AutenticacaoService autenticacaoService(UsuarioRepositoryPort usuarioRepositoryPort, TenantRepositoryPort tenantRepositoryPort, CriptografiaSenhaPort criptografiaSenhaPort, GeradorTokenPort geradorTokenPort){
+        return new AutenticacaoServiceImpl(usuarioRepositoryPort, tenantRepositoryPort, criptografiaSenhaPort, geradorTokenPort);
     }
 }
