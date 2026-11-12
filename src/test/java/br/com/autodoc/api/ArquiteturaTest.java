@@ -16,7 +16,13 @@ class ArquiteturaTest {
     static final ArchRule nucleoNaoConheceOMundoExterno =
             noClasses().that().resideInAnyPackage("..application..")
                     .should().dependOnClassesThat()
-                    .resideInAnyPackage("..adapters..", "org.springframework..", "jakarta.persistence..");
+                    .resideInAnyPackage("..adapters.out..", "org.springframework..", "jakarta.persistence..");
+
+    // O domínio e as ports de saída continuam 100% puros: quem conhece o DTO é só o service.
+    @ArchTest
+    static final ArchRule dominioEPortsNaoConhecemOsAdapters =
+            noClasses().that().resideInAnyPackage("..application.domain..", "..application.ports..")
+                    .should().dependOnClassesThat().resideInAPackage("..adapters..");
 
     @ArchTest
     static final ArchRule entradaNaoConheceASaida =
