@@ -3,15 +3,20 @@ package br.com.autodoc.api.infra.config;
 import br.com.autodoc.api.adapters.in.service.ClienteService;
 import br.com.autodoc.api.adapters.in.service.ContratoService;
 import br.com.autodoc.api.adapters.in.service.TenantService;
+import br.com.autodoc.api.adapters.in.service.UsuarioService;
 import br.com.autodoc.api.adapters.in.web.mapper.ClienteDTOMapper;
 import br.com.autodoc.api.adapters.in.web.mapper.ContratoDTOMapper;
 import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
+import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
+import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
+import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import br.com.autodoc.api.application.service.ClienteServiceImpl;
 import br.com.autodoc.api.application.service.ContratoServiceImpl;
 import br.com.autodoc.api.application.service.TenantServiceImpl;
+import br.com.autodoc.api.application.service.UsuarioServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -39,5 +44,10 @@ public class ServicesConfig {
     @Bean
     ContratoService contratoService (ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, Clock clock, ContratoDTOMapper contratoDTOMapper){
         return new ContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort, clock, contratoDTOMapper);
+    }
+
+    @Bean
+    UsuarioService usuarioService(UsuarioRepositoryPort usuarioRepositoryPort, TenantRepositoryPort tenantRepositoryPort, CriptografiaSenhaPort criptografiaSenhaPort, UsuarioDTOMapper usuarioDTOMapper){
+        return new UsuarioServiceImpl(usuarioRepositoryPort, tenantRepositoryPort, criptografiaSenhaPort, usuarioDTOMapper);
     }
 }
