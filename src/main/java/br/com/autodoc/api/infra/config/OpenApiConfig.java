@@ -9,10 +9,12 @@ import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.tags.Tag;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.List;
 import java.util.Set;
 
 @Configuration
@@ -25,6 +27,13 @@ public class OpenApiConfig {
                         .title("API Gerador de Contratos")
                         .version("v1")
                         .description("Extração de dados de documentos e geração de contratos em PDF"))
+                // As abas, nesta ordem: o nome de cada uma é o @Tag do controller
+                .tags(List.of(
+                        new Tag().name("Login").description("Gera o token de acesso"),
+                        new Tag().name("Empresa").description("Cadastro de empresas (tenants)"),
+                        new Tag().name("Usuário").description("Cadastro de usuários da empresa"),
+                        new Tag().name("Cliente").description("Cadastro de clientes da empresa"),
+                        new Tag().name("Contrato").description("Contratos dos clientes")))
                 // Cria o botão "Authorize", onde você cola o token do login
                 .components(new Components().addSecuritySchemes("token",
                         new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))

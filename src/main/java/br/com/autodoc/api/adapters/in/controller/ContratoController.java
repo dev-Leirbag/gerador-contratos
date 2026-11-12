@@ -5,6 +5,7 @@ import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.StatusContrato;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 
+@Tag(name = "Contrato")
 @RestController
 @RequestMapping("/contratos")
 @RequiredArgsConstructor

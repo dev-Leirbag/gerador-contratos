@@ -1,0 +1,67 @@
+package br.com.autodoc.api.infra.config;
+
+import br.com.autodoc.api.TesteIntegracaoBase;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Com o Swagger ligado (como no profile dev): a documentação abre sem token e vem separada por abas.
+ */
+@AutoConfigureMockMvc
+@TestPropertySource(properties = {"springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"})
+class OpenApiTest extends TesteIntegracaoBase {
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Test
+    void aDocumentacaoVemSeparadaPorAbasNaOrdemCerta() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))   // sem token: a rota é pública
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags[*].name").value(contains("Login", "Empresa", "Usuário", "Cliente", "Contrato")))
+                .andExpect(jsonPath("$.paths['/auth/login'].post.tags[0]").value("Login"))
+                .andExpect(jsonPath("$.paths['/tenants'].post.tags[0]").value("Empresa"))
+                .andExpect(jsonPath("$.paths['/usuarios'].post.tags[0]").value("Usuário"))
+                .andExpect(jsonPath("$.paths['/clientes'].post.tags[0]").value("Cliente"))
+                .andExpect(jsonPath("$.paths['/contratos'].post.tags[0]").value("Contrato"));
+    }
+
+    @Test
+    void temOBotaoParaColarOToken() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.securitySchemes.token.scheme").value("bearer"))
+                .andExpect(jsonPath("$.components.securitySchemes.token.bearerFormat").value("JWT"));
+    }
+
+    @Test
+    void oCampoDoTenantApareceOndePrecisaENaoNoLogin() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/clientes'].get.parameters[*].name").value(hasItem("X-Tenant-Id")))
+                .andExpect(jsonPath("$.paths['/auth/login'].post.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/tenants'].post.parameters").doesNotExist());
+    }
+
+    @Test
+    void aPaginaDoSwaggerAbreSemToken() throws Exception {
+        mockMvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void oLoginNaoListaOutrasAbas() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/auth/login'].post.tags").value(not(hasItem("Usuário"))));
+    }
+}

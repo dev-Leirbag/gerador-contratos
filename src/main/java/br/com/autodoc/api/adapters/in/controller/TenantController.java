@@ -2,6 +2,7 @@ package br.com.autodoc.api.adapters.in.controller;
 
 import br.com.autodoc.api.adapters.in.service.TenantService;
 import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 
+@Tag(name = "Empresa")
 @RestController
 @RequestMapping("/tenants")
 @RequiredArgsConstructor
