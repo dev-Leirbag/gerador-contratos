@@ -6,6 +6,8 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -40,6 +42,15 @@ public class SegurancaConfig {
                 .oauth2ResourceServer(servidor -> servidor.jwt(jwt -> jwt.jwtAuthenticationConverter(perfilComoRole())))
                 // depois do filtro que lê o token: põe o tenant em todas as linhas de log ([tenant=3])
                 .addFilterAfter(new TenantNoLogFilter(tenantAtualPort), BearerTokenAuthenticationFilter.class)
+                .build();
+    }
+
+    // Quem tem um perfil também tem os de baixo: o SUPER_ADMIN passa no hasRole('ADMIN'), e o ADMIN no de OPERADOR
+    @Bean
+    static RoleHierarchy hierarquiaDePerfis() {
+        return RoleHierarchyImpl.withDefaultRolePrefix()
+                .role("SUPER_ADMIN").implies("ADMIN")
+                .role("ADMIN").implies("OPERADOR")
                 .build();
     }
 

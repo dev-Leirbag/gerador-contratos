@@ -104,18 +104,22 @@ class ApiHttpIntegracaoTest extends TesteIntegracaoBase {
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
-    // Um ADMIN sem empresa: só para cadastrar empresas, que não dependem do tenant
-    private RequestPostProcessor comoAdmin() {
-        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    // Quem opera a plataforma: só ele cadastra empresas, que não dependem do tenant
+    private RequestPostProcessor comoSuperAdmin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
     }
 
     private String cadastraEmpresa(String nomeFantasia, String cnpj) throws Exception {
-        MvcResult resultado = mockMvc.perform(post("/tenants").with(comoAdmin())
+        MvcResult resultado = mockMvc.perform(post("/tenants").with(comoSuperAdmin())
                         .contentType(APPLICATION_JSON)
-                        .content("{ \"nomeFantasia\": \"" + nomeFantasia + "\", \"cnpj\": \"" + cnpj + "\", \"ativo\": true }"))
+                        .content("""
+                                { "empresa": { "nomeFantasia": "%s", "cnpj": "%s", "ativo": true },
+                                  "administrador": { "nome": "Admin", "email": "admin-%s@teste.com", "senha": "Senha@123" } }
+                                """.formatted(nomeFantasia, cnpj, cnpj)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return idDe(resultado);
+        Number id = JsonPath.read(resultado.getResponse().getContentAsString(), "$.empresa.id");
+        return String.valueOf(id);
     }
 
     // Lê o campo "id" do JSON da resposta
