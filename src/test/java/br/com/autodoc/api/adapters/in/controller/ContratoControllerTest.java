@@ -1,9 +1,12 @@
 package br.com.autodoc.api.adapters.in.controller;
 
 import br.com.autodoc.api.adapters.in.service.ContratoService;
+import br.com.autodoc.api.adapters.in.service.GeracaoContratoService;
 import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
+import br.com.autodoc.api.adapters.in.web.dto.LinkDownloadDTO;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.StatusContrato;
+import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -31,6 +35,9 @@ class ContratoControllerTest {
 
     @MockitoBean
     ContratoService contratoService;
+
+    @MockitoBean
+    GeracaoContratoService geracaoContratoService;
 
     @MockitoBean
     TenantAtualPort tenantAtualPort;
@@ -122,6 +129,47 @@ class ContratoControllerTest {
         mockMvc.perform(post("/contratos/10/assinar"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ASSINADO"));
+    }
+
+    @Test
+    void geraOContratoEDevolveOStatus() throws Exception {
+        when(geracaoContratoService.gerar(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.GERADO));
+
+        mockMvc.perform(post("/contratos/10/gerar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("GERADO"));
+    }
+
+    @Test
+    void geracaoComErroMostraOMotivo() throws Exception {
+        ContratoDTO comErro = contratoDTO(10L, StatusContrato.ERRO);
+        comErro.setMotivoErro("Não foi possível gerar o PDF. Tente novamente.");
+        when(geracaoContratoService.gerar(10L, 1L)).thenReturn(comErro);
+
+        mockMvc.perform(post("/contratos/10/gerar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ERRO"))
+                .andExpect(jsonPath("$.motivoErro").value("Não foi possível gerar o PDF. Tente novamente."));
+    }
+
+    @Test
+    void downloadDevolveOLinkTemporario() throws Exception {
+        when(geracaoContratoService.baixar(10L, 1L))
+                .thenReturn(new LinkDownloadDTO("https://link-temporario", LocalDateTime.of(2026, 9, 29, 15, 10)));
+
+        mockMvc.perform(get("/contratos/10/download"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value("https://link-temporario"))
+                .andExpect(jsonPath("$.expiraEm").value("2026-09-29T15:10:00"));
+    }
+
+    @Test
+    void downloadDeContratoAindaNaoGeradoDevolve422() throws Exception {
+        when(geracaoContratoService.baixar(10L, 1L))
+                .thenThrow(new RegraNegocioException("O PDF deste contrato ainda não está disponível"));
+
+        mockMvc.perform(get("/contratos/10/download"))
+                .andExpect(status().isUnprocessableEntity());
     }
 
     // ---------- helper ----------

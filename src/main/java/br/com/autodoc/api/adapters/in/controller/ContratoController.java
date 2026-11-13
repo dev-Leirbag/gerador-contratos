@@ -1,7 +1,9 @@
 package br.com.autodoc.api.adapters.in.controller;
 
 import br.com.autodoc.api.adapters.in.service.ContratoService;
+import br.com.autodoc.api.adapters.in.service.GeracaoContratoService;
 import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
+import br.com.autodoc.api.adapters.in.web.dto.LinkDownloadDTO;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.StatusContrato;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class ContratoController {
 
     private final ContratoService contratoService;
+    private final GeracaoContratoService geracaoContratoService;
     private final TenantAtualPort tenantAtualPort;
 
     @PostMapping
@@ -47,5 +50,15 @@ public class ContratoController {
     @PostMapping("/{id}/assinar")
     public ResponseEntity<ContratoDTO> assinar(@PathVariable Long id) {
         return ResponseEntity.ok(contratoService.assinar(id, tenantAtualPort.tenantId()));
+    }
+
+    @PostMapping("/{id}/gerar")
+    public ResponseEntity<ContratoDTO> gerar(@PathVariable Long id) {
+        return ResponseEntity.ok(geracaoContratoService.gerar(id, tenantAtualPort.tenantId()));
+    }
+
+    @GetMapping("/{id}/download")
+    public ResponseEntity<LinkDownloadDTO> baixar(@PathVariable Long id) {
+        return ResponseEntity.ok(geracaoContratoService.baixar(id, tenantAtualPort.tenantId()));
     }
 }
