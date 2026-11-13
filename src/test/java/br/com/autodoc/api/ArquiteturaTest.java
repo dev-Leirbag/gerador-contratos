@@ -4,6 +4,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import jakarta.persistence.Entity;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -72,4 +73,37 @@ class ArquiteturaTest {
                     .orShould().dependOnClassesThat().haveSimpleName("Usuario")
                     .orShould().dependOnClassesThat().haveSimpleName("Tenant");
 
+    // ---------- Padrão de nomes e de tipos por pacote ----------
+    // O ArchUnit enxerga todas as classes compiladas, inclusive as geradas pelo Lombok e pelo MapStruct.
+    // Por isso os dois filtros abaixo.
+
+    // 5. Entidades: terminam com "Entity" e têm @Entity.
+    //    O .areTopLevelClasses() ignora as classes de dentro, como o ClienteEntity$ClienteEntityBuilder do @Builder.
+    @ArchTest
+    static final ArchRule entidades =
+            classes().that().resideInAPackage("..persistence.entity..")
+                    .and().areTopLevelClasses()
+                    .should().haveSimpleNameEndingWith("Entity")
+                    .andShould().beAnnotatedWith(Entity.class);
+
+    // 6. Repositórios do Spring Data: interfaces que terminam com "Repository".
+    @ArchTest
+    static final ArchRule repositorios =
+            classes().that().resideInAPackage("..persistence.repository..")
+                    .should().beInterfaces()
+                    .andShould().haveSimpleNameEndingWith("Repository");
+
+    // 7. Mappers: as interfaces terminam com "Mapper".
+    //    O .areInterfaces() ignora as classes que o MapStruct gera no mesmo pacote (ClienteDTOMapperImpl).
+    @ArchTest
+    static final ArchRule mappers =
+            classes().that().resideInAnyPackage("..web.mapper..", "..persistence.mapper..")
+                    .and().areInterfaces()
+                    .should().haveSimpleNameEndingWith("Mapper");
+
+    // 8. DTOs: terminam com "DTO".
+    @ArchTest
+    static final ArchRule dtos =
+            classes().that().resideInAPackage("..web.dto..")
+                    .should().haveSimpleNameEndingWith("DTO");
 }
