@@ -6,6 +6,7 @@ import br.com.autodoc.api.adapters.in.web.mapper.ClienteDTOMapper;
 import br.com.autodoc.api.application.domain.Cliente;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.Tenant;
+import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
@@ -79,7 +80,7 @@ public class ClienteServiceImpl implements ClienteService {
 
     private Cliente buscarDominio(Long id, Long tenantId){
         return clienteRepositoryPort.buscarPorId(id, tenantId)
-                .orElseThrow(() -> new RegraNegocioException("Cliente não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado."));
     }
 
 
