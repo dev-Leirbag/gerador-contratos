@@ -37,3 +37,6 @@ build/
 
 # PDFs do armazenamento local (app.storage.provider=local)
 arquivos/
+
+# Senha do roteiro de testes do HTTP Client (local)
+http/http-client.private.env.json
