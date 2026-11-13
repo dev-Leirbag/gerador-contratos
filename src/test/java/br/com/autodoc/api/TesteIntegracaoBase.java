@@ -11,7 +11,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 // - nenhum armazenamento da AWS: os testes nunca chamam a AWS de verdade (cada chamada gasta créditos).
 @TestPropertySource(properties = {
         "app.jwt.segredo=segredo-apenas-para-testes-com-mais-de-32-caracteres",
-        "app.storage.provider=nenhum"
+        "app.storage.provider=nenhum",
+        "app.ocr.provider=nenhum"
 })
 public abstract class TesteIntegracaoBase {
 
