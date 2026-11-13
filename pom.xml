@@ -148,12 +148,16 @@
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>s3</artifactId>
 		</dependency>
-		<!-- só nos testes: lê o texto do PDF gerado -->
+		<!-- AWS Textract: OCR dos documentos (a versão vem do BOM da AWS) -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>textract</artifactId>
+		</dependency>
+		<!-- PDFBox: converte o PDF do documento em imagem antes do OCR (e lê o PDF gerado nos testes) -->
 		<dependency>
 			<groupId>org.apache.pdfbox</groupId>
 			<artifactId>pdfbox</artifactId>
 			<version>3.0.8</version>
-			<scope>test</scope>
 		</dependency>
 
 		<dependency>
