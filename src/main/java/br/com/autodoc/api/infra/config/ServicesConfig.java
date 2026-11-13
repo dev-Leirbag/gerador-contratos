@@ -1,5 +1,6 @@
 package br.com.autodoc.api.infra.config;
 
+import br.com.autodoc.api.adapters.in.service.ArquivoService;
 import br.com.autodoc.api.adapters.in.service.AutenticacaoService;
 import br.com.autodoc.api.adapters.in.service.ClienteService;
 import br.com.autodoc.api.adapters.in.service.ContratoService;
@@ -20,6 +21,7 @@ import br.com.autodoc.api.application.ports.out.GeradorTokenPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
+import br.com.autodoc.api.application.service.ArquivoServiceImpl;
 import br.com.autodoc.api.application.service.AutenticacaoServiceImpl;
 import br.com.autodoc.api.application.service.ClienteServiceImpl;
 import br.com.autodoc.api.application.service.ContratoServiceImpl;
@@ -70,6 +72,11 @@ public class ServicesConfig {
     @Bean
     DocumentoService documentoService(ExtracaoDocumentoPort extracaoDocumentoPort, Clock clock){
         return new DocumentoServiceImpl(extracaoDocumentoPort, new LimiteDeExtracoes(clock));
+    }
+
+    @Bean
+    ArquivoService arquivoService(ArmazenamentoArquivoPort armazenamentoArquivoPort){
+        return new ArquivoServiceImpl(armazenamentoArquivoPort);
     }
 
     @Bean

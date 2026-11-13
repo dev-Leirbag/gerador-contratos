@@ -34,7 +34,8 @@ public class OpenApiConfig {
                         new Tag().name("Usuário").description("Cadastro de usuários da empresa"),
                         new Tag().name("Cliente").description("Cadastro de clientes da empresa"),
                         new Tag().name("Contrato").description("Contratos dos clientes"),
-                        new Tag().name("Documento").description("Leitura dos dados do RG ou da CNH (OCR)")))
+                        new Tag().name("Documento").description("Leitura dos dados do RG ou da CNH (OCR)"),
+                        new Tag().name("Arquivo").description("Download dos PDFs guardados no disco local")))
                 // Cria o botão "Authorize", onde você cola o token do login
                 .components(new Components().addSecuritySchemes("token",
                         new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
