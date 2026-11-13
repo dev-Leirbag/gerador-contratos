@@ -3,6 +3,7 @@ package br.com.autodoc.api.adapters.in.web.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.ToString;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.validator.constraints.br.CPF;
 import jakarta.validation.constraints.NotBlank;
@@ -21,9 +22,11 @@ public class ClienteDTO {
 
     @CPF(message = "O CPF informado é inválido")
     @NotBlank(message = "O CPF é obrigatório")
+    @ToString.Exclude   // LGPD: não aparece em logs
     private String cpf;
 
     @NotBlank(message = "O RG é obrigatório")
+    @ToString.Exclude   // LGPD: não aparece em logs
     private String rg;
 
     @NotBlank(message = "O órgão emissor é obrigatório")
@@ -39,6 +42,7 @@ public class ClienteDTO {
     private LocalDate dataNascimento;
 
     @NotBlank(message = "O nome da mãe é obrigatório")
+    @ToString.Exclude   // LGPD: não aparece em logs
     private String nomeMae;
 
     @NotBlank(message = "A naturalidade é obrigatória")

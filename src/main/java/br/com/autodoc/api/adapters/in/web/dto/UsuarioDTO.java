@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.ToString;
 import lombok.RequiredArgsConstructor;
 
 @Data
@@ -25,6 +26,7 @@ public class UsuarioDTO {
 
     @NotBlank(message = "A senha é obrigatória")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @ToString.Exclude   // a senha nunca aparece em logs
     private String senha;
 
     @NotNull(message = "Perfil de acesso é obrigatório")
