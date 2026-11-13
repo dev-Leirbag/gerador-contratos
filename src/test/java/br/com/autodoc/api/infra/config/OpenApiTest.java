@@ -30,7 +30,7 @@ class OpenApiTest extends TesteIntegracaoBase {
     void aDocumentacaoVemSeparadaPorAbasNaOrdemCerta() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))   // sem token: a rota é pública
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tags[*].name").value(contains("Login", "Empresa", "Usuário", "Cliente", "Contrato", "Documento")))
+                .andExpect(jsonPath("$.tags[*].name").value(contains("Login", "Empresa", "Usuário", "Cliente", "Contrato", "Documento", "Arquivo")))
                 .andExpect(jsonPath("$.paths['/auth/login'].post.tags[0]").value("Login"))
                 .andExpect(jsonPath("$.paths['/tenants'].post.tags[0]").value("Empresa"))
                 .andExpect(jsonPath("$.paths['/usuarios'].post.tags[0]").value("Usuário"))

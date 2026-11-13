@@ -34,3 +34,6 @@ build/
 
 
 .env
+
+# PDFs do armazenamento local (app.storage.provider=local)
+arquivos/
