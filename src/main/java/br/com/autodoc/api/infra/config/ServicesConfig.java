@@ -3,6 +3,7 @@ package br.com.autodoc.api.infra.config;
 import br.com.autodoc.api.adapters.in.service.AutenticacaoService;
 import br.com.autodoc.api.adapters.in.service.ClienteService;
 import br.com.autodoc.api.adapters.in.service.ContratoService;
+import br.com.autodoc.api.adapters.in.service.DocumentoService;
 import br.com.autodoc.api.adapters.in.service.GeracaoContratoService;
 import br.com.autodoc.api.adapters.in.service.TenantService;
 import br.com.autodoc.api.adapters.in.service.UsuarioService;
@@ -13,6 +14,7 @@ import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
 import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
+import br.com.autodoc.api.application.ports.out.ExtracaoDocumentoPort;
 import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.GeradorTokenPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
@@ -21,7 +23,9 @@ import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import br.com.autodoc.api.application.service.AutenticacaoServiceImpl;
 import br.com.autodoc.api.application.service.ClienteServiceImpl;
 import br.com.autodoc.api.application.service.ContratoServiceImpl;
+import br.com.autodoc.api.application.service.DocumentoServiceImpl;
 import br.com.autodoc.api.application.service.GeracaoContratoServiceImpl;
+import br.com.autodoc.api.application.service.LimiteDeExtracoes;
 import br.com.autodoc.api.application.service.TenantServiceImpl;
 import br.com.autodoc.api.application.service.UsuarioServiceImpl;
 import org.springframework.context.annotation.Bean;
@@ -60,6 +64,12 @@ public class ServicesConfig {
                                                   ContratoDTOMapper contratoDTOMapper){
         return new GeracaoContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort,
                 geradorPdfPort, armazenamentoArquivoPort, clock, contratoDTOMapper);
+    }
+
+    // O limite é criado junto com o service: ele guarda a contagem de leituras do dia
+    @Bean
+    DocumentoService documentoService(ExtracaoDocumentoPort extracaoDocumentoPort, Clock clock){
+        return new DocumentoServiceImpl(extracaoDocumentoPort, new LimiteDeExtracoes(clock));
     }
 
     @Bean
