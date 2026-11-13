@@ -1,5 +1,7 @@
 package br.com.autodoc.api.infra.config;
 
+import br.com.autodoc.api.adapters.in.web.security.TenantNoLogFilter;
+import br.com.autodoc.api.application.ports.out.TenantAtualPort;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,6 +14,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import javax.crypto.SecretKey;
@@ -26,7 +29,7 @@ import static org.springframework.security.config.http.SessionCreationPolicy.STA
 public class SegurancaConfig {
 
     @Bean
-    SecurityFilterChain filtros(HttpSecurity http) throws Exception {
+    SecurityFilterChain filtros(HttpSecurity http, TenantAtualPort tenantAtualPort) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())                                     // API com token, sem cookies
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(STATELESS)) // sem sessão no servidor
@@ -35,6 +38,8 @@ public class SegurancaConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(servidor -> servidor.jwt(jwt -> jwt.jwtAuthenticationConverter(perfilComoRole())))
+                // depois do filtro que lê o token: põe o tenant em todas as linhas de log ([tenant=3])
+                .addFilterAfter(new TenantNoLogFilter(tenantAtualPort), BearerTokenAuthenticationFilter.class)
                 .build();
     }
 
