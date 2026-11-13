@@ -5,6 +5,7 @@ import br.com.autodoc.api.adapters.in.web.mapper.ClienteDTOMapper;
 import br.com.autodoc.api.application.domain.Cliente;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.Tenant;
+import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
@@ -94,7 +95,7 @@ class ClienteServiceImplTest {
         // para a empresa 1, o cliente 99 não existe (pode ser de outra empresa: a resposta é a mesma)
         when(clienteRepositoryPort.buscarPorId(99L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(RegraNegocioException.class, () -> service.buscarPorId(99L, 1L));
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.buscarPorId(99L, 1L));
     }
 
     // ---------------------------------------------------------------- listar
@@ -166,7 +167,7 @@ class ClienteServiceImplTest {
         when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
         when(clienteRepositoryPort.buscarPorId(99L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(RegraNegocioException.class,
+        assertThrows(RecursoNaoEncontradoException.class,
                 () -> service.atualizar(99L, dto("12345678900"), 1L));
 
         verify(clienteRepositoryPort, never()).salvar(any());

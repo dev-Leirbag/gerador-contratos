@@ -11,4 +11,10 @@ public record LoginDTO(
 
         @NotBlank(message = "A senha é obrigatória")
         String senha) {
+
+    // O toString padrão de um record mostra todos os campos, inclusive a senha. Este não mostra.
+    @Override
+    public String toString() {
+        return "LoginDTO[email=" + email + "]";
+    }
 }

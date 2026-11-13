@@ -77,23 +77,21 @@ class AutenticacaoTest extends TesteIntegracaoBase {
 
     @Test
     void comOTokenDoLoginAcessaAApi() throws Exception {
-        Long empresaId = criarUsuario("ana@teste.com", "Senha@123", Perfil.OPERADOR);
+        criarUsuario("ana@teste.com", "Senha@123", Perfil.OPERADOR);
         String token = login("ana@teste.com", "Senha@123");
 
         mockMvc.perform(get("/clientes")
-                        .header("Authorization", "Bearer " + token)
-                        .header("X-Tenant-Id", empresaId))
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
 
     @Test
     void operadorNaoPodeCadastrarUsuario() throws Exception {
-        Long empresaId = criarUsuario("ana@teste.com", "Senha@123", Perfil.OPERADOR);
+        criarUsuario("ana@teste.com", "Senha@123", Perfil.OPERADOR);
         String token = login("ana@teste.com", "Senha@123");
 
         mockMvc.perform(post("/usuarios")
                         .header("Authorization", "Bearer " + token)
-                        .header("X-Tenant-Id", empresaId)
                         .contentType(APPLICATION_JSON)
                         .content(jsonDeUsuario("novo@teste.com")))
                 .andExpect(status().isForbidden())
@@ -102,12 +100,11 @@ class AutenticacaoTest extends TesteIntegracaoBase {
 
     @Test
     void adminPodeCadastrarUsuario() throws Exception {
-        Long empresaId = criarUsuario("admin@empresa.com", "Senha@123", Perfil.ADMIN);
+        criarUsuario("admin@empresa.com", "Senha@123", Perfil.ADMIN);
         String token = login("admin@empresa.com", "Senha@123");
 
         mockMvc.perform(post("/usuarios")
                         .header("Authorization", "Bearer " + token)
-                        .header("X-Tenant-Id", empresaId)
                         .contentType(APPLICATION_JSON)
                         .content(jsonDeUsuario("novo@teste.com")))
                 .andExpect(status().isCreated())

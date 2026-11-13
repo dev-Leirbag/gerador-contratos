@@ -47,12 +47,11 @@ class OpenApiTest extends TesteIntegracaoBase {
     }
 
     @Test
-    void oCampoDoTenantApareceOndePrecisaENaoNoLogin() throws Exception {
+    void naoPedeMaisOCampoDoTenantPoisEleVemDoToken() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths['/clientes'].get.parameters[*].name").value(hasItem("X-Tenant-Id")))
-                .andExpect(jsonPath("$.paths['/auth/login'].post.parameters").doesNotExist())
-                .andExpect(jsonPath("$.paths['/tenants'].post.parameters").doesNotExist());
+                .andExpect(jsonPath("$.paths['/clientes'].get.parameters[*].name").value(not(hasItem("X-Tenant-Id"))))
+                .andExpect(jsonPath("$.paths['/contratos'].post.parameters").doesNotExist());
     }
 
     @Test

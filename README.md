@@ -139,7 +139,7 @@ Content-Type: application/json
 { "email": "admin@teste.com", "senha": "<a senha do ADMIN_SENHA_INICIAL>" }
 ```
 
-A resposta traz o `token`. Mande-o nas outras chamadas, no header `Authorization: Bearer <token>`, junto com o `X-Tenant-Id` da empresa (por enquanto o tenant vem desse header; depois virá do próprio token).
+A resposta traz o `token`. Mande-o nas outras chamadas, no header `Authorization: Bearer <token>`. A empresa vem do próprio token: cada usuário só enxerga os dados da empresa dele. Nos logs, cada linha de uma requisição autenticada mostra a empresa, por exemplo `INFO [tenant=3]`.
 
 ### 5. Swagger (só no profile `dev`)
 
@@ -147,7 +147,7 @@ Com a aplicação rodando no profile `dev`, abra **http://localhost:8082/swagger
 
 1. Na aba **Login**, execute o `POST /auth/login`.
 2. Pronto: o token da resposta já vale para todas as abas (não precisa colar no **Authorize**) e continua valendo se você recarregar a página.
-3. Nas outras abas, preencha o campo `X-Tenant-Id` com o id da empresa e execute.
+3. Nas outras abas, é só executar: a empresa vem do token.
 
 Fora do profile `dev`, o Swagger fica desligado (a página devolve 404).
 
@@ -225,7 +225,7 @@ O board é a fonte da verdade. Este é o resumo:
 - [ ] Casos de uso
 - [ ] Controllers REST, tratamento de erros e documentação com Swagger
 - [x] Login com JWT
-- [ ] Isolamento multi-tenant a partir do token
+- [x] Isolamento multi-tenant a partir do token
 - [ ] OCR do documento (AWS) e endpoint de upload
 - [ ] Contrato em PDF (JasperReports), armazenamento no S3 e o fluxo completo
 - [ ] Adapters gratuitos, para quando os créditos da AWS acabarem
