@@ -30,6 +30,19 @@
 		<java.version>21</java.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
 	</properties>
+	<!-- BOM da AWS: define a versão de todos os módulos do SDK (s3, textract...) num lugar só -->
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>2.59.0</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -129,6 +142,11 @@
 			<groupId>net.sf.jasperreports</groupId>
 			<artifactId>jasperreports-jdt</artifactId>
 			<version>7.1.1</version>
+		</dependency>
+		<!-- AWS S3: guarda os PDFs dos contratos (a versão vem do BOM da AWS) -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
 		</dependency>
 		<!-- só nos testes: lê o texto do PDF gerado -->
 		<dependency>

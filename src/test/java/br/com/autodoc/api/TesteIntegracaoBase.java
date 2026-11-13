@@ -6,8 +6,13 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
-// Segredo falso, só para os testes: o CI não tem o .env e, sem ele, o Spring nem sobe
-@TestPropertySource(properties = "app.jwt.segredo=segredo-apenas-para-testes-com-mais-de-32-caracteres")
+// O CI não tem o .env. Por isso:
+// - um segredo falso do JWT (sem ele, o Spring nem sobe);
+// - nenhum armazenamento da AWS: os testes nunca chamam a AWS de verdade (cada chamada gasta créditos).
+@TestPropertySource(properties = {
+        "app.jwt.segredo=segredo-apenas-para-testes-com-mais-de-32-caracteres",
+        "app.storage.provider=nenhum"
+})
 public abstract class TesteIntegracaoBase {
 
     @ServiceConnection  // O spring pega a URL, o usuario e a senha do container sozinho
