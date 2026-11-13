@@ -1,0 +1,54 @@
+<jasperReport name="prestacao_servico" dpi="72" pageWidth="595" pageHeight="842" columnWidth="483" leftMargin="56" rightMargin="56" topMargin="56" bottomMargin="56" uuid="7b4fd389-9c02-4d78-a65f-d38b14213aaa">
+	<parameter name="NOME_CLIENTE" class="java.lang.String"/>
+	<parameter name="CPF_CLIENTE" class="java.lang.String"/>
+	<parameter name="RG_CLIENTE" class="java.lang.String"/>
+	<parameter name="ORGAO_EMISSOR" class="java.lang.String"/>
+	<parameter name="NATURALIDADE" class="java.lang.String"/>
+	<parameter name="EMPRESA" class="java.lang.String"/>
+	<parameter name="CNPJ_EMPRESA" class="java.lang.String"/>
+	<parameter name="DATA_CONTRATO" class="java.lang.String"/>
+	<title height="594">
+		<element kind="staticText" uuid="aa658af9-a408-4de9-b276-dc96e498f648" x="0" y="0" width="483" height="24" positionType="Float" fontSize="14.0" pdfFontName="Helvetica-Bold" bold="true" hTextAlign="Center">
+			<text><![CDATA[CONTRATO DE PRESTAÇÃO DE SERVIÇOS]]></text>
+		</element>
+		<element kind="textField" uuid="7b459b7d-5c0b-4e93-be36-f43dc7842408" x="0" y="48" width="483" height="30" positionType="Float" fontSize="11.0" textAdjust="StretchHeight" hTextAlign="Justified">
+			<expression><![CDATA["CONTRATANTE: " + $P{NOME_CLIENTE} + ", natural de " + $P{NATURALIDADE} + ", portador(a) do RG nº " + $P{RG_CLIENTE} + " (" + $P{ORGAO_EMISSOR} + ") e inscrito(a) no CPF sob o nº " + $P{CPF_CLIENTE} + "."]]></expression>
+		</element>
+		<element kind="textField" uuid="57401123-3daf-4379-87b8-a1c94d209641" x="0" y="90" width="483" height="30" positionType="Float" fontSize="11.0" textAdjust="StretchHeight" hTextAlign="Justified">
+			<expression><![CDATA["CONTRATADA: " + $P{EMPRESA} + ", inscrita no CNPJ sob o nº " + $P{CNPJ_EMPRESA} + "."]]></expression>
+		</element>
+		<element kind="staticText" uuid="7d84485a-e3e8-4653-b0da-88d2691bc019" x="0" y="138" width="483" height="30" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Justified">
+			<text><![CDATA[As partes acima identificadas têm, entre si, justo e acertado o presente contrato de prestação de serviços, que se regerá pelas cláusulas seguintes.]]></text>
+		</element>
+		<element kind="staticText" uuid="4ad36d28-582e-4aba-95cd-6a403176aeae" x="0" y="180" width="483" height="30" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Justified">
+			<text><![CDATA[CLÁUSULA 1ª – DO OBJETO: O presente contrato tem como objeto a prestação de serviços pela CONTRATADA ao CONTRATANTE, nas condições combinadas entre as partes.]]></text>
+		</element>
+		<element kind="staticText" uuid="e44d5c35-a33e-4bdb-b0e3-dbbc13bf8ede" x="0" y="218" width="483" height="30" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Justified">
+			<text><![CDATA[CLÁUSULA 2ª – DAS OBRIGAÇÕES: A CONTRATADA se compromete a prestar os serviços com zelo e qualidade, e o CONTRATANTE a fornecer as informações necessárias à sua execução.]]></text>
+		</element>
+		<element kind="staticText" uuid="07913616-362e-47b8-9e0d-1ddb179c7901" x="0" y="256" width="483" height="16" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Justified">
+			<text><![CDATA[CLÁUSULA 3ª – DA VIGÊNCIA: Este contrato entra em vigor na data da sua assinatura.]]></text>
+		</element>
+		<element kind="staticText" uuid="db5fde63-c756-465b-ba63-566f18c72020" x="0" y="280" width="483" height="30" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Justified">
+			<text><![CDATA[CLÁUSULA 4ª – DO FORO: As partes elegem o foro da comarca da sede da CONTRATADA para resolver qualquer dúvida sobre este contrato.]]></text>
+		</element>
+		<element kind="staticText" uuid="8c60f7e3-3e0a-4f7e-a0fc-e743abf07948" x="0" y="328" width="483" height="16" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Justified">
+			<text><![CDATA[E, por estarem assim justas e contratadas, as partes assinam o presente instrumento.]]></text>
+		</element>
+		<element kind="textField" uuid="75821a4e-3e36-497f-8372-daab7eac28fa" x="0" y="362" width="483" height="30" positionType="Float" fontSize="11.0" textAdjust="StretchHeight" hTextAlign="Right">
+			<expression><![CDATA["Em " + $P{DATA_CONTRATO} + "."]]></expression>
+		</element>
+		<element kind="staticText" uuid="90dda02e-ddfe-47f1-8d07-ce7960233033" x="0" y="452" width="483" height="16" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Center">
+			<text><![CDATA[_________________________________________]]></text>
+		</element>
+		<element kind="textField" uuid="8bf54fb9-99ab-4603-a552-253f6f835dfb" x="0" y="468" width="483" height="30" positionType="Float" fontSize="11.0" textAdjust="StretchHeight" hTextAlign="Center">
+			<expression><![CDATA[$P{NOME_CLIENTE} + " (CONTRATANTE)"]]></expression>
+		</element>
+		<element kind="staticText" uuid="edc55bc1-befe-4af3-a889-fbc5191143bf" x="0" y="548" width="483" height="16" positionType="Float" fontSize="11.0" bold="false" hTextAlign="Center">
+			<text><![CDATA[_________________________________________]]></text>
+		</element>
+		<element kind="textField" uuid="bdcf290b-cebd-400c-b5d8-71877c0528c2" x="0" y="564" width="483" height="30" positionType="Float" fontSize="11.0" textAdjust="StretchHeight" hTextAlign="Center">
+			<expression><![CDATA[$P{EMPRESA} + " (CONTRATADA)"]]></expression>
+		</element>
+	</title>
+</jasperReport>
