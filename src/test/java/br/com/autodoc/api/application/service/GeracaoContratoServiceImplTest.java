@@ -1,0 +1,209 @@
+package br.com.autodoc.api.application.service;
+
+import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
+import br.com.autodoc.api.adapters.in.web.dto.LinkDownloadDTO;
+import br.com.autodoc.api.adapters.in.web.mapper.ContratoDTOMapper;
+import br.com.autodoc.api.application.domain.Cliente;
+import br.com.autodoc.api.application.domain.Contrato;
+import br.com.autodoc.api.application.domain.StatusContrato;
+import br.com.autodoc.api.application.domain.Tenant;
+import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
+import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
+import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
+import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
+import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
+import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
+import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
+import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+class GeracaoContratoServiceImplTest {
+
+    ContratoRepositoryPort contratoRepositoryPort = mock(ContratoRepositoryPort.class);
+    ClienteRepositoryPort clienteRepositoryPort = mock(ClienteRepositoryPort.class);
+    TenantRepositoryPort tenantRepositoryPort = mock(TenantRepositoryPort.class);
+    GeradorPdfPort geradorPdfPort = mock(GeradorPdfPort.class);
+    ArmazenamentoArquivoPort armazenamentoArquivoPort = mock(ArmazenamentoArquivoPort.class);
+    // "Hoje" congelado em 29/09/2026: as datas dos clientes nos testes são relativas a esse dia
+    Clock clock = Clock.fixed(Instant.parse("2026-09-29T12:00:00Z"), ZoneOffset.UTC);
+    GeracaoContratoServiceImpl service = new GeracaoContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort,
+            tenantRepositoryPort, geradorPdfPort, armazenamentoArquivoPort, clock,
+            Mappers.getMapper(ContratoDTOMapper.class));
+
+    // O status do contrato no momento de cada salvar (o objeto é o mesmo, então o captor só veria o último)
+    List<StatusContrato> statusSalvos = new ArrayList<>();
+
+    // ---------------------------------------------------------------- gerar
+
+    @Test
+    void geraOPdfGuardaNoArmazenamentoEConclui() {
+        prepararContrato(StatusContrato.PENDENTE, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1, 2, 3});
+
+        ContratoDTO resultado = service.gerar(42L, 3L);
+
+        assertEquals(StatusContrato.GERADO, resultado.getStatus());
+        verify(armazenamentoArquivoPort).salvar("tenants/3/contratos/42.pdf", new byte[]{1, 2, 3}, "application/pdf");
+        assertEquals(List.of(StatusContrato.GERANDO, StatusContrato.GERADO), statusSalvos);   // salvou duas vezes
+    }
+
+    @Test
+    void contratoComErroPodeSerGeradoDeNovo() {
+        prepararContrato(StatusContrato.ERRO, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1});
+
+        ContratoDTO resultado = service.gerar(42L, 3L);
+
+        assertEquals(StatusContrato.GERADO, resultado.getStatus());
+        assertNull(resultado.getMotivoErro());   // o motivo do erro anterior é apagado
+    }
+
+    @Test
+    void falhaNoPdfDeixaOContratoComoErroComOMotivo() {
+        prepararContrato(StatusContrato.PENDENTE, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenThrow(new IllegalStateException("falhou"));
+
+        ContratoDTO resultado = service.gerar(42L, 3L);
+
+        assertEquals(StatusContrato.ERRO, resultado.getStatus());
+        assertEquals("Não foi possível gerar o PDF. Tente novamente.", resultado.getMotivoErro());
+        verifyNoInteractions(armazenamentoArquivoPort);
+        assertEquals(List.of(StatusContrato.GERANDO, StatusContrato.ERRO), statusSalvos);
+    }
+
+    @Test
+    void falhaAoGuardarOArquivoTambemDeixaOContratoComoErro() {
+        prepararContrato(StatusContrato.PENDENTE, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1});
+        doThrow(new IllegalStateException("S3 fora do ar"))
+                .when(armazenamentoArquivoPort).salvar(anyString(), any(), anyString());
+
+        ContratoDTO resultado = service.gerar(42L, 3L);
+
+        assertEquals(StatusContrato.ERRO, resultado.getStatus());
+    }
+
+    @Test
+    void empresaInativaNaoGeraENaoMudaOContrato() {
+        prepararContrato(StatusContrato.PENDENTE, tenantInativo(), clienteAdulto());
+
+        assertThrows(RegraNegocioException.class, () -> service.gerar(42L, 3L));
+
+        verify(contratoRepositoryPort, never()).salvar(any());
+        verifyNoInteractions(geradorPdfPort, armazenamentoArquivoPort);
+    }
+
+    @Test
+    void clienteMenorDeIdadeNaoGeraENaoMudaOContrato() {
+        prepararContrato(StatusContrato.PENDENTE, tenantAtivo(), clienteNascidoEm(LocalDate.of(2016, 1, 1)));
+
+        assertThrows(RegraNegocioException.class, () -> service.gerar(42L, 3L));
+
+        verify(contratoRepositoryPort, never()).salvar(any());
+        verifyNoInteractions(geradorPdfPort);
+    }
+
+    @Test
+    void contratoJaGeradoNaoEGeradoDeNovo() {
+        prepararContrato(StatusContrato.GERADO, tenantAtivo(), clienteAdulto());
+
+        assertThrows(RegraNegocioException.class, () -> service.gerar(42L, 3L));
+
+        verifyNoInteractions(geradorPdfPort);
+    }
+
+    @Test
+    void contratoDeOutraEmpresaNaoEEncontrado() {
+        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.gerar(42L, 3L));
+    }
+
+    // ---------------------------------------------------------------- baixar
+
+    @Test
+    void contratoGeradoDevolveOLinkQueVale10Minutos() {
+        Contrato contrato = contrato(StatusContrato.GERADO);
+        contrato.setChavePdf("tenants/3/contratos/42.pdf");
+        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(contrato));
+        when(armazenamentoArquivoPort.gerarLinkTemporario("tenants/3/contratos/42.pdf", Duration.ofMinutes(10)))
+                .thenReturn("https://link-temporario");
+
+        LinkDownloadDTO link = service.baixar(42L, 3L);
+
+        assertEquals("https://link-temporario", link.url());
+        assertEquals(LocalDateTime.of(2026, 9, 29, 12, 10), link.expiraEm());
+    }
+
+    @Test
+    void contratoAssinadoTambemPodeSerBaixado() {
+        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(contrato(StatusContrato.ASSINADO)));
+        when(armazenamentoArquivoPort.gerarLinkTemporario(any(), any())).thenReturn("https://link-temporario");
+
+        assertEquals("https://link-temporario", service.baixar(42L, 3L).url());
+    }
+
+    @Test
+    void contratoAindaNaoGeradoNaoTemDownload() {
+        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(contrato(StatusContrato.PENDENTE)));
+
+        assertThrows(RegraNegocioException.class, () -> service.baixar(42L, 3L));
+
+        verifyNoInteractions(armazenamentoArquivoPort);
+    }
+
+    // ---------- helpers ----------
+
+    private void prepararContrato(StatusContrato status, Tenant tenant, Cliente cliente) {
+        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(contrato(status)));
+        when(clienteRepositoryPort.buscarPorId(7L, 3L)).thenReturn(Optional.of(cliente));
+        when(tenantRepositoryPort.buscarPorId(3L)).thenReturn(Optional.of(tenant));
+        // o mock devolve o mesmo contrato que recebeu, como se o banco tivesse salvo
+        when(contratoRepositoryPort.salvar(any(Contrato.class))).thenAnswer(chamada -> {
+            Contrato salvo = chamada.getArgument(0);
+            statusSalvos.add(salvo.getStatus());
+            return salvo;
+        });
+    }
+
+    private Contrato contrato(StatusContrato status) {
+        Contrato contrato = Contrato.novo("PRESTACAO_SERVICO", 7L, 3L);
+        contrato.setId(42L);
+        contrato.setStatus(status);
+        if (status == StatusContrato.ERRO) contrato.setMotivoErro("Não foi possível gerar o PDF. Tente novamente.");
+        return contrato;
+    }
+
+    private Cliente clienteAdulto() {
+        return clienteNascidoEm(LocalDate.of(1990, 5, 21));
+    }
+
+    private Cliente clienteNascidoEm(LocalDate nascimento) {
+        return new Cliente(7L, "Maria da Silva", "52998224725", "1234567", "SSP",
+                LocalDate.of(2020, 1, 1), LocalDate.of(2030, 1, 1), nascimento,
+                "Ana da Silva", "São Paulo", 3L);
+    }
+
+    private Tenant tenantAtivo() {
+        return new Tenant(3L, "Empresa Teste", "11222333000181", true);
+    }
+
+    private Tenant tenantInativo() {
+        return new Tenant(3L, "Empresa Teste", "11222333000181", false);
+    }
+}

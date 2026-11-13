@@ -3,14 +3,17 @@ package br.com.autodoc.api.infra.config;
 import br.com.autodoc.api.adapters.in.service.AutenticacaoService;
 import br.com.autodoc.api.adapters.in.service.ClienteService;
 import br.com.autodoc.api.adapters.in.service.ContratoService;
+import br.com.autodoc.api.adapters.in.service.GeracaoContratoService;
 import br.com.autodoc.api.adapters.in.service.TenantService;
 import br.com.autodoc.api.adapters.in.service.UsuarioService;
 import br.com.autodoc.api.adapters.in.web.mapper.ClienteDTOMapper;
 import br.com.autodoc.api.adapters.in.web.mapper.ContratoDTOMapper;
 import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
 import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
+import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
+import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.GeradorTokenPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
@@ -18,6 +21,7 @@ import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import br.com.autodoc.api.application.service.AutenticacaoServiceImpl;
 import br.com.autodoc.api.application.service.ClienteServiceImpl;
 import br.com.autodoc.api.application.service.ContratoServiceImpl;
+import br.com.autodoc.api.application.service.GeracaoContratoServiceImpl;
 import br.com.autodoc.api.application.service.TenantServiceImpl;
 import br.com.autodoc.api.application.service.UsuarioServiceImpl;
 import org.springframework.context.annotation.Bean;
@@ -47,6 +51,15 @@ public class ServicesConfig {
     @Bean
     ContratoService contratoService (ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, Clock clock, ContratoDTOMapper contratoDTOMapper){
         return new ContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort, clock, contratoDTOMapper);
+    }
+
+    @Bean
+    GeracaoContratoService geracaoContratoService(ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort,
+                                                  TenantRepositoryPort tenantRepositoryPort, GeradorPdfPort geradorPdfPort,
+                                                  ArmazenamentoArquivoPort armazenamentoArquivoPort, Clock clock,
+                                                  ContratoDTOMapper contratoDTOMapper){
+        return new GeracaoContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort,
+                geradorPdfPort, armazenamentoArquivoPort, clock, contratoDTOMapper);
     }
 
     @Bean
