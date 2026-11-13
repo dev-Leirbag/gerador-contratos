@@ -1,17 +1,69 @@
 # 📄 Gerador de Contratos (API)
 
-API REST **multiempresa (multi-tenant)** para gerar contratos em PDF a partir dos dados do documento do cliente.
+[![CI](https://github.com/dev-Leirbag/gerador-contratos/actions/workflows/maven.yml/badge.svg)](https://github.com/dev-Leirbag/gerador-contratos/actions/workflows/maven.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4.0.8-brightgreen)
 
-> 🚧 **Em desenvolvimento.** A base já está pronta: banco, migrations, entidades, testes e CI. Os endpoints ainda não existem. Veja o [roadmap](#-roadmap).
+API REST **multiempresa** que lê o RG ou a CNH do cliente com OCR, cadastra o cliente e gera o **contrato em PDF**, pronto para baixar.
 
-## 🎯 Como vai funcionar
+> ✅ **Versão 1 da API concluída.** Os próximos passos são melhorias e o front-end, que ainda vai ser definido. Veja os [próximos passos](#️-próximos-passos).
 
-1. Cada **empresa** (tenant) tem os seus usuários, com o perfil `ADMIN` ou `OPERADOR`.
-2. O operador envia a foto ou o PDF do **documento do cliente**.
-3. Um serviço de **OCR** extrai os dados (nome, CPF, RG, data de nascimento...) e cadastra o cliente.
-4. A API **gera o contrato em PDF** e guarda o arquivo para download.
+## 📑 Sumário
 
-Os dados de cada empresa ficam isolados: toda tabela tem `tenant_id`, e uma empresa nunca enxerga os dados de outra.
+- [O que é](#-o-que-é)
+- [Funcionalidades](#-funcionalidades)
+- [Tecnologias](#-tecnologias)
+- [Arquitetura](#️-arquitetura)
+- [Segurança, multiempresa e LGPD](#-segurança-multiempresa-e-lgpd)
+- [Endpoints](#-endpoints)
+- [Modelo de dados](#️-modelo-de-dados)
+- [Como rodar](#-como-rodar)
+- [Como usar: do documento ao PDF](#-como-usar-do-documento-ao-pdf)
+- [Com AWS ou de graça](#️-com-aws-ou-de-graça)
+- [Testes](#-testes)
+- [Banco de dados e migrations](#-banco-de-dados-e-migrations)
+- [CI](#️-ci)
+- [Como contribuir](#-como-contribuir)
+- [Próximos passos](#️-próximos-passos)
+
+## 🎯 O que é
+
+Preencher contrato à mão é lento e erra fácil: o CPF sai com um dígito trocado, a data de nascimento vai no lugar da data de expedição... Esta API automatiza isso:
+
+```mermaid
+flowchart LR
+    A[📷 Foto do RG ou da CNH<br/>frente e verso] --> B[🔎 OCR lê os dados]
+    B --> C[✍️ Usuário confere<br/>e corrige]
+    C --> D[👤 Cliente cadastrado]
+    D --> E[📝 Contrato criado]
+    E --> F[📄 PDF gerado<br/>e guardado]
+    F --> G[⬇️ Link de download]
+```
+
+1. O usuário da empresa envia a foto do documento do cliente (frente e verso).
+2. O **OCR** lê os campos (nome, CPF, RG, órgão emissor, datas, nome da mãe e naturalidade) e diz quais precisam de revisão.
+3. O usuário confere, corrige e cadastra o cliente.
+4. A API confere as regras, **gera o contrato em PDF** com JasperReports e guarda o arquivo.
+5. O download é por um link temporário, que vale 10 minutos.
+
+Cada **empresa** (tenant) só enxerga os próprios clientes, contratos e arquivos.
+
+## ✨ Funcionalidades
+
+- **Login com JWT**, com os perfis `ADMIN` e `OPERADOR`. Só o `ADMIN` cadastra usuários.
+- **Multiempresa:** a empresa vem do token, nunca de um parâmetro que o usuário possa trocar.
+- **Cadastro** de empresas, usuários e clientes, com validação de CPF e CNPJ.
+- **Leitura do documento (OCR)** do RG e da CNH:
+  - junta a frente e o verso, ficando com o valor mais confiável de cada campo;
+  - confere o dígito verificador do CPF e se as datas fazem sentido (nascimento no futuro, expedição antes do nascimento);
+  - marca com `"revisar": true` o que o usuário precisa conferir. O nome da mãe vai sempre para revisão;
+  - recusa o arquivo errado (vazio, maior que 5 MB, ou que não seja JPG, PNG ou PDF) **antes** de chamar o OCR;
+  - tem limite de 50 leituras por empresa por dia, para ninguém gastar todos os créditos.
+- **Contratos:** criar, listar (com filtro por status e paginação), gerar o PDF, baixar, assinar e cancelar.
+- **Geração do PDF** com JasperReports. Se der erro, o contrato fica em `ERRO`, com o motivo, e dá para tentar de novo.
+- **Dois jeitos de rodar:** com a AWS (Textract e S3) ou **de graça** (Tesseract e disco local), trocando só a configuração.
+- **Swagger** separado por abas. Depois do login, o token vale sozinho para todas as abas.
+- **Erros padronizados** no formato [Problem Details (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457).
 
 ## 🧰 Tecnologias
 
@@ -19,64 +71,161 @@ Os dados de cada empresa ficam isolados: toda tabela tem `tenant_id`, e uma empr
 |---|---|
 | Linguagem | Java 21 |
 | Framework | Spring Boot 4.0.8 (Web MVC, Data JPA, Security, Validation) |
-| Banco de dados | PostgreSQL 17, local com Docker Compose |
-| Migrations | Flyway |
-| Segurança | Spring Security com JWT (OAuth2 Resource Server) |
-| Documentação | springdoc-openapi (Swagger UI, só no profile `dev`) |
-| Produtividade | Lombok, MapStruct 1.5.5 |
-| Testes | JUnit 5 e Testcontainers (PostgreSQL de verdade nos testes) |
+| Banco de dados | PostgreSQL 17 (local com Docker Compose) e Flyway para as migrations |
+| Segurança | Spring Security com JWT (OAuth2 Resource Server, HS256) |
+| PDF | JasperReports 7.1.1 e PDFBox 3 |
+| OCR | Amazon Textract **ou** Tesseract (Tess4J) |
+| Armazenamento | Amazon S3 (link pré-assinado) **ou** disco local |
+| Documentação | springdoc-openapi 3 (Swagger UI) |
+| Produtividade | Lombok e MapStruct 1.6.3 |
+| Testes | JUnit 5, Mockito, Testcontainers (PostgreSQL de verdade) e ArchUnit |
 | CI | GitHub Actions |
-| Planejado | OCR na AWS (Textract/Rekognition), JasperReports, AWS S3 |
 
 ## 🏛️ Arquitetura
 
-O projeto segue a **arquitetura hexagonal** (ports and adapters). O núcleo da aplicação não conhece Spring, JPA nem Lombok: ele só tem regras de negócio em Java puro.
+O projeto segue a **arquitetura hexagonal** (ports and adapters). As regras de negócio ficam no centro, em Java puro, sem Spring e sem JPA. Tudo o que fala com o mundo de fora (HTTP, banco, AWS, PDF) fica nas bordas, nos **adapters**.
+
+```mermaid
+flowchart LR
+    subgraph IN [Adapters de entrada]
+        C[Controllers REST]
+        S[Interfaces dos services<br/>+ DTOs e mappers]
+    end
+    subgraph CORE [Núcleo: Java puro]
+        SI[Services<br/>ClienteServiceImpl, GeracaoContratoServiceImpl...]
+        D[Domínio<br/>Cliente, Contrato, Tenant, Usuario]
+        P[Ports de saída<br/>interfaces]
+    end
+    subgraph OUT [Adapters de saída]
+        DB[(PostgreSQL<br/>JPA)]
+        OCR[OCR<br/>Textract ou Tesseract]
+        PDF[PDF<br/>JasperReports]
+        ARM[Arquivos<br/>S3 ou disco local]
+        SEG[Senha e token<br/>BCrypt e JWT]
+    end
+    C --> S --> SI
+    SI --> D
+    SI --> P
+    P -. implementada por .-> DB & OCR & PDF & ARM & SEG
+```
 
 ```
 src/main/java/br/com/autodoc/api
-├─ application/
-│  └─ domain/          ← regras de negócio: Tenant, Usuario, Cliente, Contrato e os enums
-└─ adapters/
-   ├─ in/
-   │  ├─ dto/          ← o que entra e sai da API
-   │  └─ mapper/       ← conversões entre DTO, domínio e entidade (MapStruct)
-   └─ out/
-      ├─ entities/     ← entidades JPA, uma por tabela
-      └─ repository/   ← repositórios do Spring Data
+├─ application/                ← o núcleo: não conhece Spring, JPA nem AWS
+│  ├─ domain/                  ← entidades de negócio, regras e exceções (Cliente, Contrato, Tenant...)
+│  ├─ ports/out/               ← o que o núcleo precisa do mundo de fora (interfaces)
+│  └─ service/                 ← as implementações dos services (sem @Service: os beans ficam no ServicesConfig)
+├─ adapters/
+│  ├─ in/
+│  │  ├─ controller/           ← endpoints REST: só recebem e chamam o service
+│  │  ├─ service/              ← as interfaces dos services, que falam DTO
+│  │  └─ web/                  ← DTOs, mappers (MapStruct), tratamento de erros e o tenant do token
+│  └─ out/
+│     ├─ persistence/          ← entidades JPA, repositórios e os adapters do banco
+│     ├─ ocr/                  ← Textract, Tesseract e o OCR desligado
+│     ├─ pdf/                  ← JasperReports
+│     ├─ armazenamento/        ← S3 e disco local
+│     └─ security/             ← BCrypt e JWT
+└─ infra/config/               ← a montagem: beans dos services, segurança, Swagger, AWS
 ```
 
-A dependência sempre aponta **para dentro**: os adapters conhecem o domínio, e o domínio não conhece os adapters. A estrutura de pacotes ainda vai ganhar as ports e os casos de uso (veja o roadmap).
+**As regras são conferidas pelo build.** O [ArchUnit](src/test/java/br/com/autodoc/api/ArquiteturaTest.java) quebra o teste se alguém, por exemplo:
+
+- fizer o núcleo depender de Spring, JPA ou de um adapter de saída;
+- fizer um controller usar uma classe de domínio, em vez de um DTO;
+- fizer um adapter chamar a implementação de um service, em vez da interface;
+- criar uma port que não seja interface;
+- fugir do padrão de nomes (`...Entity` com `@Entity`, `...Repository`, `...Mapper`, `...DTO`).
+
+**Trocar uma tecnologia não mexe no núcleo.** O OCR e o armazenamento têm duas implementações cada, e a escolha é só configuração (veja [Com AWS ou de graça](#️-com-aws-ou-de-graça)).
+
+## 🔐 Segurança, multiempresa e LGPD
+
+- **Token JWT** com o usuário, a empresa (`tenantId`) e o perfil. O token vence em 60 minutos.
+- **A empresa vem do token.** Todas as consultas filtram por ela, e um recurso de outra empresa responde **404**, e não 403, para nem revelar que ele existe.
+- **Senhas** guardadas com BCrypt. O segredo do JWT vem de variável de ambiente e nunca vai para o Git.
+- **Os logs** mostram a empresa de cada requisição (`INFO [tenant=3]`), mas nunca o CPF, o RG ou o nome da mãe.
+- **As fotos dos documentos não são salvas**: elas só existem durante a requisição.
+- **Os PDFs** ficam num bucket privado, e o download é por um link que expira em 10 minutos. No disco local, o download passa por um endpoint que exige o token e confere a empresa.
+
+## 📡 Endpoints
+
+Todos exigem o header `Authorization: Bearer <token>`, menos o login. A documentação completa, com os campos de cada um, fica no Swagger.
+
+| Aba | Método | Caminho | O que faz |
+|---|---|---|---|
+| Login | `POST` | `/auth/login` | Recebe e-mail e senha e devolve o token |
+| Empresa | `POST` | `/tenants` | Cadastra uma empresa |
+| Usuário | `POST` | `/usuarios` | Cadastra um usuário na sua empresa (só `ADMIN`) |
+| Cliente | `POST` | `/clientes` | Cadastra um cliente |
+| Cliente | `GET` | `/clientes` | Lista os clientes (`pagina`, `tamanho`) |
+| Cliente | `GET` | `/clientes/{id}` | Busca um cliente |
+| Cliente | `PUT` | `/clientes/{id}` | Atualiza um cliente |
+| Documento | `POST` | `/documentos/extracao` | Lê o RG ou a CNH (multipart: `frente`, `verso` opcional e `tipo`) |
+| Contrato | `POST` | `/contratos` | Cria um contrato `PENDENTE` |
+| Contrato | `GET` | `/contratos` | Lista os contratos (`status`, `pagina`, `tamanho`) |
+| Contrato | `GET` | `/contratos/{id}` | Busca um contrato |
+| Contrato | `POST` | `/contratos/{id}/gerar` | Gera o PDF |
+| Contrato | `GET` | `/contratos/{id}/download` | Devolve o link de download e quando ele expira |
+| Contrato | `POST` | `/contratos/{id}/assinar` | Marca como assinado |
+| Contrato | `POST` | `/contratos/{id}/cancelar` | Cancela |
+| Arquivo | `GET` | `/arquivos?chave=...` | Baixa o PDF guardado no disco local |
+
+**Os erros** vêm sempre no mesmo formato:
+
+```json
+{ "status": 422, "title": "Regra de negócio", "detail": "O cliente precisa ser maior de idade", "instance": "/contratos/42/gerar" }
+```
+
+| Status | Quando |
+|---|---|
+| 400 | Campo obrigatório faltando ou inválido (a resposta lista os campos) |
+| 401 | Sem token, token vencido ou login errado |
+| 403 | Logado, mas sem o perfil exigido |
+| 404 | Não existe, ou é de outra empresa |
+| 409 | O banco recusou um registro duplicado (rede de segurança para duas requisições iguais ao mesmo tempo) |
+| 422 | Regra de negócio (CNPJ, CPF ou e-mail já cadastrado, cliente menor de idade, documento vencido, contrato no status errado...) |
+| 500 | Erro inesperado. Os detalhes ficam só no log |
 
 ## 🗄️ Modelo de dados
 
 | Tabela | O que guarda |
 |---|---|
 | `tb_tenant` | A empresa: nome fantasia, CNPJ e se está ativa |
-| `tb_usuario` | Quem acessa o sistema: nome, e-mail, senha e perfil (`ADMIN` ou `OPERADOR`) |
+| `tb_usuario` | Quem acessa o sistema: nome, e-mail, senha (BCrypt) e perfil |
 | `tb_cliente` | Os dados do documento: nome, CPF, RG, órgão emissor, datas, nome da mãe e naturalidade |
-| `tb_contrato` | O contrato: tipo, status, chave do PDF e motivo do erro, se houver |
+| `tb_contrato` | O contrato: tipo, status, chave do PDF e o motivo do erro, se houver |
 
-Todas as tabelas têm `criado_em` e `atualizado_em`. O CPF é único **por empresa**: o mesmo CPF pode ser cliente de empresas diferentes.
+Todas as tabelas têm `tenant_id`, `criado_em` e `atualizado_em`. O CPF é único **por empresa**: o mesmo CPF pode ser cliente de empresas diferentes.
 
-Status do contrato:
+**O ciclo de vida do contrato:**
 
-| Status | Significado |
-|---|---|
-| `PENDENTE` | Criado, esperando a geração do PDF |
-| `GERANDO` | O PDF está sendo gerado |
-| `GERADO` | PDF pronto para download |
-| `ERRO` | A geração falhou; o motivo fica em `motivo_erro` |
-| `ASSINADO` | O cliente assinou (estado final) |
-| `CANCELADO` | Cancelado (estado final) |
+```mermaid
+stateDiagram-v2
+    [*] --> PENDENTE: criar
+    PENDENTE --> GERANDO: gerar
+    ERRO --> GERANDO: gerar de novo
+    GERANDO --> GERADO: PDF guardado
+    GERANDO --> ERRO: falha no PDF ou no armazenamento
+    GERADO --> ASSINADO: assinar
+    PENDENTE --> CANCELADO: cancelar
+    GERADO --> CANCELADO: cancelar
+    ERRO --> CANCELADO: cancelar
+    ASSINADO --> [*]
+    CANCELADO --> [*]
+```
 
-## ✅ Pré-requisitos
+Para gerar, a empresa precisa estar ativa, e o cliente precisa ser maior de idade e ter o documento dentro da validade. Se alguma regra falhar, nada muda e o contrato continua como estava.
+
+## 🚀 Como rodar
+
+### Pré-requisitos
 
 - **JDK 21**
 - **Docker Desktop**, para o banco local e para os testes
-- **Maven** é opcional: o projeto tem o Maven Wrapper (`mvnw`)
+- **Maven** é opcional, porque o projeto tem o Maven Wrapper (`mvnw`)
 - **IntelliJ IDEA**, recomendado
-
-## 🚀 Como rodar na sua máquina
+- Uma conta na **AWS** é opcional: dá para rodar [de graça](#️-com-aws-ou-de-graça)
 
 Todos os comandos são rodados **na raiz do repositório**.
 
@@ -90,19 +239,28 @@ SERVER_PORT=8082
 SPRING_PROFILES_ACTIVE=dev
 JWT_SEGREDO=troque-por-um-segredo-com-pelo-menos-32-caracteres
 ADMIN_SENHA_INICIAL=troque-por-uma-senha
+OCR_PROVIDER=aws
+STORAGE_PROVIDER=s3
 AWS_ACCESS_KEY_ID=a-chave-do-usuario-do-projeto-na-aws
 AWS_SECRET_ACCESS_KEY=o-segredo-dessa-chave
 AWS_REGION=us-east-1
 S3_BUCKET=nome-do-bucket-dos-contratos
-OCR_PROVIDER=aws
-STORAGE_PROVIDER=s3
 ```
+
+| Variável | Para que serve |
+|---|---|
+| `DATABASE_*` | A conexão com o banco. O Docker Compose usa o mesmo usuário e a mesma senha para criar o banco |
+| `SERVER_PORT` | A porta da API (o padrão é 8082) |
+| `SPRING_PROFILES_ACTIVE` | `dev` liga o Swagger, mostra o SQL no log e cria o primeiro usuário |
+| `JWT_SEGREDO` | Assina os tokens de login (mínimo de 32 caracteres) |
+| `ADMIN_SENHA_INICIAL` | A senha do usuário `admin@teste.com`, criado só no profile `dev` |
+| `OCR_PROVIDER` | `aws` (Textract) ou `tesseract` (grátis) |
+| `STORAGE_PROVIDER` | `s3` (AWS) ou `local` (grátis) |
+| `AWS_*` e `S3_BUCKET` | Só para quem usa a AWS |
 
 > Escreva os valores **sem aspas**: nem toda ferramenta tira as aspas, e a AWS recusa, por exemplo, a região `"us-east-1"`.
 
-O `.env` está no `.gitignore`, então **nunca vai para o GitHub**. O `JWT_SEGREDO` assina os tokens de login (mínimo de 32 caracteres) e o `ADMIN_SENHA_INICIAL` é a senha do primeiro usuário, criado só no profile `dev`. O Docker Compose lê esse arquivo para criar o usuário e a senha do banco.
-
-> A porta é **5431**, e não a 5432 padrão, para não brigar com um PostgreSQL que já esteja instalado na máquina.
+O `.env` está no `.gitignore`, então **nunca vai para o GitHub**.
 
 ### 2. Suba o banco
 
@@ -110,74 +268,96 @@ O `.env` está no `.gitignore`, então **nunca vai para o GitHub**. O `JWT_SEGRE
 docker compose up -d
 ```
 
-Isso sobe o container `GeradorContrato` com o PostgreSQL 17.
+Isso sobe o container `GeradorContrato` com o PostgreSQL 17 na porta **5431** (e não na 5432 padrão, para não brigar com um PostgreSQL que já esteja instalado na máquina).
 
 ### 3. Rode a aplicação
 
 O Spring **não lê o `.env` sozinho**. Passe as mesmas variáveis para a aplicação:
 
-- **No IntelliJ:** em **Run → Edit Configurations**, abra a configuração de execução da aplicação (a classe `ApiGeradorContratosApplication`) e preencha as mesmas variáveis do `.env` em **Environment variables**. Depois é só dar o play.
-- **No PowerShell:**
+- **No IntelliJ:** em **Run → Edit Configurations**, abra a configuração da classe `ApiGeradorContratosApplication`, preencha as variáveis do `.env` em **Environment variables** e dê o play.
+- **No PowerShell:** carregue o `.env` e rode com o Maven Wrapper:
 
   ```powershell
-  $env:DATABASE_URL="jdbc:postgresql://localhost:5431/GeradorContrato"
-  $env:DATABASE_USER="seu_usuario"
-  $env:DATABASE_PASSWORD="sua_senha"
-  $env:SPRING_PROFILES_ACTIVE="dev"
-  $env:JWT_SEGREDO="troque-por-um-segredo-com-pelo-menos-32-caracteres"
-  $env:ADMIN_SENHA_INICIAL="troque-por-uma-senha"
-  $env:AWS_ACCESS_KEY_ID="a-chave-do-usuario-do-projeto-na-aws"
-  $env:AWS_SECRET_ACCESS_KEY="o-segredo-dessa-chave"
-  $env:AWS_REGION="us-east-1"
-  $env:S3_BUCKET="nome-do-bucket-dos-contratos"
-  $env:OCR_PROVIDER="aws"
-  $env:STORAGE_PROVIDER="s3"
+  Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item "env:$($matches[1].Trim())" $matches[2] } }
   .\mvnw.cmd spring-boot:run
   ```
 
-A API sobe em `http://localhost:8082`. Ao iniciar:
+A API sobe em `http://localhost:8082`. Na subida, o **Flyway** aplica as migrations novas, e o **Hibernate** confere se cada entidade bate com a tabela (`ddl-auto=validate`). Se faltar alguma coluna, a aplicação não sobe, e o erro diz qual é.
 
-1. o **Flyway** aplica as migrations que ainda não rodaram;
-2. o **Hibernate** confere se cada entidade bate com a tabela (`ddl-auto=validate`). Se faltar alguma coluna, a aplicação não sobe e o erro diz qual é.
+### 4. Abra o Swagger (profile `dev`)
 
-No perfil `dev`, o SQL gerado aparece no log (`spring.jpa.show-sql=true`).
+Abra **http://localhost:8082/swagger-ui.html**. Os endpoints ficam separados nas abas **Login**, **Empresa**, **Usuário**, **Cliente**, **Contrato**, **Documento** e **Arquivo**.
 
-### 4. Faça login
-
-Todos os endpoints exigem um token, menos o de login. No profile `dev`, a aplicação cria na subida a empresa "Empresa Teste" e o usuário `admin@teste.com` (perfil ADMIN), com a senha do `ADMIN_SENHA_INICIAL`.
-
-```http
-POST http://localhost:8082/auth/login
-Content-Type: application/json
-
-{ "email": "admin@teste.com", "senha": "<a senha do ADMIN_SENHA_INICIAL>" }
-```
-
-A resposta traz o `token`. Mande-o nas outras chamadas, no header `Authorization: Bearer <token>`. A empresa vem do próprio token: cada usuário só enxerga os dados da empresa dele. Nos logs, cada linha de uma requisição autenticada mostra a empresa, por exemplo `INFO [tenant=3]`.
-
-### 5. Swagger (só no profile `dev`)
-
-Com a aplicação rodando no profile `dev`, abra **http://localhost:8082/swagger-ui.html**. Os endpoints ficam separados em abas: **Login**, **Empresa**, **Usuário**, **Cliente**, **Contrato**, **Documento** e **Arquivo**.
-
-1. Na aba **Login**, execute o `POST /auth/login`.
+1. Na aba **Login**, execute o `POST /auth/login` com o usuário `admin@teste.com` e a senha do `ADMIN_SENHA_INICIAL`.
 2. Pronto: o token da resposta já vale para todas as abas (não precisa colar no **Authorize**) e continua valendo se você recarregar a página.
-3. Nas outras abas, é só executar: a empresa vem do token.
 
 Fora do profile `dev`, o Swagger fica desligado (a página devolve 404).
 
-### 6. Sem AWS (grátis)
+## 🧭 Como usar: do documento ao PDF
 
-O OCR e o armazenamento dos PDFs têm uma versão gratuita, que roda na sua máquina. Para trocar, mude só as variáveis, sem mexer em nenhuma classe:
+O passo a passo que o front vai seguir, com o token do login no header `Authorization: Bearer <token>`:
 
-| Variável | Com AWS | Sem AWS |
+**1. Ler o documento.** Envie a frente e, no caso do RG, o verso:
+
+```http
+POST /documentos/extracao
+Content-Type: multipart/form-data
+
+frente=<foto>   verso=<foto>   tipo=RG
+```
+
+A resposta traz cada campo com o valor lido, a confiança do OCR (de 0 a 100) e se o usuário precisa conferir:
+
+```json
+{
+  "nomeCompleto": { "valor": "MARIA DA SILVA", "confianca": 98.5, "revisar": false },
+  "cpf":          { "valor": "52998224725",    "confianca": 99.1, "revisar": false },
+  "nomeMae":      { "valor": "ANA DA SILVA",   "confianca": 96.0, "revisar": true  }
+}
+```
+
+**2. Cadastrar o cliente** com os dados conferidos:
+
+```http
+POST /clientes
+{ "nomeCompleto": "Maria da Silva", "cpf": "52998224725", "rg": "123456789", "orgaoEmissor": "SSP/SP",
+  "dataEmissao": "2019-09-18", "dataValidade": "2029-09-18", "dataNascimento": "1990-05-21",
+  "nomeMae": "Ana da Silva", "naturalidade": "São Paulo - SP" }
+```
+
+**3. Criar o contrato:**
+
+```http
+POST /contratos
+{ "tipoContrato": "PRESTACAO_SERVICO", "clienteId": 1 }
+```
+
+**4. Gerar o PDF:** `POST /contratos/1/gerar` devolve o contrato com o status `GERADO` (ou `ERRO`, com o `motivoErro`).
+
+**5. Baixar:** `GET /contratos/1/download` devolve o link e quando ele expira:
+
+```json
+{ "url": "https://...", "expiraEm": "2026-09-29T15:10:00" }
+```
+
+**Os modelos de contrato** ficam em [`src/main/resources/templates/contratos`](src/main/resources/templates/contratos), um `.jrxml` por tipo. O tipo `PRESTACAO_SERVICO` usa o `prestacao_servico.jrxml`. Para mudar o layout, abra o arquivo no **Jaspersoft Studio**. Para criar um tipo novo, crie um `.jrxml` com o nome do tipo em minúsculas.
+
+## ☁️ Com AWS ou de graça
+
+O OCR e o armazenamento dos PDFs têm duas versões. A troca é só pela variável, sem mexer em nenhuma classe:
+
+| Variável | Com AWS (padrão) | De graça, na sua máquina |
 |---|---|---|
-| `OCR_PROVIDER` | `aws` (Amazon Textract) | `tesseract` |
-| `STORAGE_PROVIDER` | `s3` | `local` (PDFs na pasta `./arquivos`, fora do Git) |
+| `OCR_PROVIDER` | `aws`: Amazon Textract, mais preciso | `tesseract`: precisa do Tesseract instalado |
+| `STORAGE_PROVIDER` | `s3`: bucket privado e link pré-assinado | `local`: PDFs na pasta `./arquivos`, fora do Git |
 
-Sem AWS, as variáveis `AWS_*` e `S3_BUCKET` não são usadas.
+Sem AWS, as variáveis `AWS_*` e `S3_BUCKET` não são usadas. Dá para misturar, por exemplo Textract com disco local.
 
-- **Tesseract:** instale pelo instalador do projeto UB-Mannheim e marque o idioma **Portuguese**, ou coloque o `por.traineddata` na pasta `tessdata`. Se instalou em outro lugar, informe a pasta em `TESSERACT_TESSDATA` (o padrão é `C:/Program Files/Tesseract-OCR/tessdata`). A leitura é menos precisa que a do Textract, então todos os campos voltam com `"revisar": true`.
-- **Disco local:** o link de download vira `/arquivos?chave=...`, um endpoint da própria API que exige o token e só entrega os arquivos da sua empresa. Para usar outra pasta, informe `STORAGE_LOCAL_PASTA`.
+**Com AWS:** crie um usuário IAM com permissão só para o Textract (`AnalyzeDocument`) e para o bucket (`PutObject`, `GetObject` e `DeleteObject`). Depois preencha `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` e `S3_BUCKET`. O bucket deve ficar **privado**.
+
+**Tesseract:** instale pelo instalador do projeto UB-Mannheim e marque o idioma **Portuguese**. Se instalou fora de `C:/Program Files/Tesseract-OCR`, informe a pasta `tessdata` em `TESSERACT_TESSDATA`. A leitura é menos precisa que a do Textract, então todos os campos voltam com `"revisar": true`.
+
+**Disco local:** o link de download vira `/arquivos?chave=...`, um endpoint da própria API que exige o token e só entrega os arquivos da sua empresa. Para usar outra pasta, informe `STORAGE_LOCAL_PASTA`.
 
 ## 🧪 Testes
 
@@ -187,15 +367,23 @@ Com o **Docker Desktop aberto**:
 .\mvnw.cmd verify
 ```
 
-O **Testcontainers** sobe um PostgreSQL 17 descartável, o Flyway aplica todas as migrations, os testes rodam e o container é apagado no final. Assim, os testes usam o mesmo banco e as mesmas migrations da aplicação de verdade.
+São quase 250 testes, de três tipos:
 
-Para criar um teste de integração novo, estenda a classe `TesteIntegracaoBase`: ela já cuida do container e da conexão.
+| Tipo | O que testa | Exemplo |
+|---|---|---|
+| Unidade | Domínio e services com mocks, sem Spring e sem banco | `ContratoServiceImplTest` |
+| Integração | Banco de verdade (Testcontainers), HTTP com segurança e o fluxo completo | `GerarContratoFluxoTest` |
+| Arquitetura | As regras da arquitetura hexagonal e o padrão de nomes | `ArquiteturaTest` |
+
+O **Testcontainers** sobe um PostgreSQL 17 descartável, o Flyway aplica as migrations, os testes rodam e o container é apagado no final. Para criar um teste de integração novo, estenda a `TesteIntegracaoBase`: ela já cuida do container e da conexão.
+
+**Os testes nunca chamam a AWS** (nem gastam créditos). O Textract e o S3 são simulados com mocks, e os testes de integração usam um armazenamento em memória.
 
 > Se aparecer `Could not find a valid Docker environment`, o Docker Desktop está fechado.
 
-### Teste com a AWS de verdade (opcional)
+### Teste com o S3 de verdade (opcional)
 
-Os testes normais **nunca** chamam a AWS: o S3 é simulado com mocks, e o CI não gasta créditos. Para conferir o bucket de verdade (o link temporário baixa o arquivo, expira e a URL sem assinatura é negada), carregue o `.env` e rode só esse teste:
+Para conferir o bucket de verdade (o link temporário baixa o arquivo, expira, e a URL sem assinatura é negada), carregue o `.env` e rode só esse teste:
 
 ```powershell
 Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item "env:$($matches[1].Trim())" $matches[2] } }
@@ -211,10 +399,8 @@ As migrations ficam em `src/main/resources/db/migration`, no formato `V<número>
 
 > ⚠️ **Nunca edite uma migration que já está na `main`.** O Flyway guarda o que já foi executado e vai recusar o arquivo alterado. Toda mudança no banco vira uma **migration nova**.
 
-Comandos úteis:
-
 ```powershell
-# Ver as tabelas e as colunas
+# Ver as tabelas
 docker exec -it GeradorContrato psql -U seu_usuario -d GeradorContrato -c "\d"
 
 # Ver quais migrations já rodaram
@@ -226,7 +412,7 @@ docker compose down -v
 
 ## ⚙️ CI
 
-O workflow [`.github/workflows/maven.yml`](.github/workflows/maven.yml) roda em **todo PR para a `main`**: compila o projeto e roda os testes com o Testcontainers (`mvn -B verify`). Só faça o merge com o CI verde.
+O workflow [`.github/workflows/maven.yml`](.github/workflows/maven.yml) roda em **todo PR para a `main`**: compila o projeto e roda todos os testes (`mvn -B verify`), inclusive os de integração e os de arquitetura. Só faça o merge com o CI verde.
 
 ## 🤝 Como contribuir
 
@@ -234,38 +420,40 @@ As tasks ficam no [board do projeto](https://github.com/users/dev-Leirbag/projec
 
 1. Escolha uma task em **🟢 Pronta para começar**.
 2. Converta em issue, para ganhar o número `#N`, e mova para **🔨 Em andamento**.
-3. Crie a branch a partir da `main`, com o prefixo do tipo: `TIPO/N-descricao`.
-4. Faça os commits no formato `[TIPO] #N: descrição`.
-5. Abra o PR com `Closes #N` na descrição.
-6. Depois do review, use **Squash and merge**.
+3. Crie a branch a partir da `main`.
+4. Faça os commits no formato `[TIPO] #N: descrição`, um commit por parte da funcionalidade.
+5. Abra o PR com `Closes #N` na descrição e mova o card para **👀 Em revisão**.
+6. Depois do review e com o CI verde, use **Squash and merge**.
 
 | Tipo | Quando usar | Prefixo |
 |---|---|---|
 | ✨ Funcionalidade | O sistema passa a fazer algo novo | `FEAT` |
 | 🐛 Correção de bug | Algo que deveria funcionar e não funciona | `FIX` |
 | ♻️ Refatoração | Melhora o código sem mudar o que o sistema faz | `REFACTOR` |
-| 🔧 Configuração | Dependências, banco, Docker, CI, ferramentas | `CHORE` |
+| 🔧 Configuração | Dependências, banco, Docker, CI, testes de arquitetura | `CHORE` |
+| 📝 Documentação | README e outros textos | `DOCS` |
 | 🔍 Estudo | Pesquisa para tomar uma decisão | `SPIKE` |
 
 **Uma task = um tipo.** Se achar um bug no meio de uma funcionalidade, crie outra task.
 
-## 🗺️ Roadmap
+## 🗺️ Próximos passos
 
-O board é a fonte da verdade. Este é o resumo:
+**Pronto na versão 1:**
 
-- [x] PostgreSQL local com Docker Compose
-- [x] Flyway e migrations iniciais
-- [x] Entidades JPA alinhadas com o banco
-- [x] Testes com PostgreSQL de verdade (Testcontainers) no CI
-- [x] Projeto Maven na raiz do repositório
-- [ ] Reorganizar os pacotes conforme a arquitetura hexagonal
-- [ ] Corrigir MapStruct + Lombok e separar os mappers por camada
-- [ ] Regras de negócio no domínio
-- [ ] Ports e adapters de persistência, com isolamento por tenant
-- [ ] Casos de uso
-- [ ] Controllers REST, tratamento de erros e documentação com Swagger
-- [x] Login com JWT
-- [x] Isolamento multi-tenant a partir do token
-- [ ] OCR do documento (AWS) e endpoint de upload
-- [ ] Contrato em PDF (JasperReports), armazenamento no S3 e o fluxo completo
-- [ ] Adapters gratuitos, para quando os créditos da AWS acabarem
+- [x] Banco PostgreSQL com Flyway, Docker Compose e testes com Testcontainers no CI
+- [x] Arquitetura hexagonal, com as regras conferidas pelo ArchUnit
+- [x] Login com JWT, perfis e isolamento por empresa a partir do token
+- [x] Cadastros de empresa, usuário e cliente, com tratamento de erros padronizado
+- [x] Swagger separado por abas, com o token aplicado sozinho
+- [x] Leitura do RG e da CNH com o Textract, frente e verso, e o endpoint de upload
+- [x] Contrato em PDF com JasperReports, guardado no S3, e o fluxo completo de geração
+- [x] Versões gratuitas do OCR (Tesseract) e do armazenamento (disco local)
+
+**Ideias para as próximas versões** (o board é a fonte da verdade):
+
+- [ ] Front-end (tecnologia ainda a definir)
+- [ ] Mais tipos de contrato e modelos mais caprichados no Jaspersoft Studio
+- [ ] Ajustar a leitura do Tesseract com fotos reais de RG e CNH
+- [ ] Geração do PDF em segundo plano, se ficar lenta (o `POST /gerar` devolveria `GERANDO`)
+- [ ] Limite de leituras guardado no banco (hoje ele zera quando a aplicação reinicia)
+- [ ] Deploy
