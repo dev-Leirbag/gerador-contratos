@@ -94,6 +94,8 @@ AWS_ACCESS_KEY_ID=a-chave-do-usuario-do-projeto-na-aws
 AWS_SECRET_ACCESS_KEY=o-segredo-dessa-chave
 AWS_REGION=us-east-1
 S3_BUCKET=nome-do-bucket-dos-contratos
+OCR_PROVIDER=aws
+STORAGE_PROVIDER=s3
 ```
 
 > Escreva os valores **sem aspas**: nem toda ferramenta tira as aspas, e a AWS recusa, por exemplo, a região `"us-east-1"`.
@@ -128,6 +130,8 @@ O Spring **não lê o `.env` sozinho**. Passe as mesmas variáveis para a aplica
   $env:AWS_SECRET_ACCESS_KEY="o-segredo-dessa-chave"
   $env:AWS_REGION="us-east-1"
   $env:S3_BUCKET="nome-do-bucket-dos-contratos"
+  $env:OCR_PROVIDER="aws"
+  $env:STORAGE_PROVIDER="s3"
   .\mvnw.cmd spring-boot:run
   ```
 
@@ -153,13 +157,27 @@ A resposta traz o `token`. Mande-o nas outras chamadas, no header `Authorization
 
 ### 5. Swagger (só no profile `dev`)
 
-Com a aplicação rodando no profile `dev`, abra **http://localhost:8082/swagger-ui.html**. Os endpoints ficam separados em abas: **Login**, **Empresa**, **Usuário**, **Cliente** e **Contrato**.
+Com a aplicação rodando no profile `dev`, abra **http://localhost:8082/swagger-ui.html**. Os endpoints ficam separados em abas: **Login**, **Empresa**, **Usuário**, **Cliente**, **Contrato**, **Documento** e **Arquivo**.
 
 1. Na aba **Login**, execute o `POST /auth/login`.
 2. Pronto: o token da resposta já vale para todas as abas (não precisa colar no **Authorize**) e continua valendo se você recarregar a página.
 3. Nas outras abas, é só executar: a empresa vem do token.
 
 Fora do profile `dev`, o Swagger fica desligado (a página devolve 404).
+
+### 6. Sem AWS (grátis)
+
+O OCR e o armazenamento dos PDFs têm uma versão gratuita, que roda na sua máquina. Para trocar, mude só as variáveis, sem mexer em nenhuma classe:
+
+| Variável | Com AWS | Sem AWS |
+|---|---|---|
+| `OCR_PROVIDER` | `aws` (Amazon Textract) | `tesseract` |
+| `STORAGE_PROVIDER` | `s3` | `local` (PDFs na pasta `./arquivos`, fora do Git) |
+
+Sem AWS, as variáveis `AWS_*` e `S3_BUCKET` não são usadas.
+
+- **Tesseract:** instale pelo instalador do projeto UB-Mannheim e marque o idioma **Portuguese**, ou coloque o `por.traineddata` na pasta `tessdata`. Se instalou em outro lugar, informe a pasta em `TESSERACT_TESSDATA` (o padrão é `C:/Program Files/Tesseract-OCR/tessdata`). A leitura é menos precisa que a do Textract, então todos os campos voltam com `"revisar": true`.
+- **Disco local:** o link de download vira `/arquivos?chave=...`, um endpoint da própria API que exige o token e só entrega os arquivos da sua empresa. Para usar outra pasta, informe `STORAGE_LOCAL_PASTA`.
 
 ## 🧪 Testes
 
