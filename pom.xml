@@ -112,6 +112,31 @@
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>3.2.0</version> <!-- linha 3.x: a compatível com o Spring Boot 4 -->
 		</dependency>
+		<!-- JasperReports: gera o PDF do contrato a partir de um modelo .jrxml -->
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports</artifactId>
+			<version>7.1.1</version>
+		</dependency>
+		<!-- na versão 7, o exportador de PDF é um artefato separado -->
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-pdf</artifactId>
+			<version>7.1.1</version>
+		</dependency>
+		<!-- compila as expressões do modelo sem depender do compilador do JDK (funciona só com o JRE) -->
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-jdt</artifactId>
+			<version>7.1.1</version>
+		</dependency>
+		<!-- só nos testes: lê o texto do PDF gerado -->
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>3.0.8</version>
+			<scope>test</scope>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
