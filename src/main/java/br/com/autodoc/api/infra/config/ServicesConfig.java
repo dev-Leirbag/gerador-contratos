@@ -55,8 +55,8 @@ public class ServicesConfig {
     }
 
     @Bean
-    ContratoService contratoService (ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, Clock clock, ContratoDTOMapper contratoDTOMapper){
-        return new ContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort, clock, contratoDTOMapper);
+    ContratoService contratoService (ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, GeradorPdfPort geradorPdfPort, Clock clock, ContratoDTOMapper contratoDTOMapper){
+        return new ContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort, geradorPdfPort, clock, contratoDTOMapper);
     }
 
     @Bean

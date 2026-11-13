@@ -62,6 +62,20 @@ class ContratoControllerTest {
     }
 
     @Test
+    void tipoDeContratoComCaracteresEstranhosDevolve400() throws Exception {
+        // o tipo vira o nome do arquivo do modelo: "../" e minúsculas não passam
+        mockMvc.perform(post("/contratos")
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                { "tipoContrato": "../../outro", "clienteId": 5 }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos[0].campo").value("tipoContrato"));
+
+        verifyNoInteractions(contratoService);
+    }
+
+    @Test
     void criacaoSemClienteDevolve400() throws Exception {
         mockMvc.perform(post("/contratos")
                         .contentType(APPLICATION_JSON)

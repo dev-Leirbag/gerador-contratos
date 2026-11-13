@@ -10,6 +10,7 @@ import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
 import br.com.autodoc.api.application.domain.StatusContrato;
 import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -45,6 +46,12 @@ class GerarContratoComFalhaTest extends TesteIntegracaoBase {
     GeracaoContratoService geracaoContratoService;
 
     private Long empresaId;        // o helper guarda aqui o id da empresa criada
+
+    @BeforeEach
+    void oTipoTemModelo() {
+        // o mock no lugar do Jasper também responde se o tipo tem modelo (conferido na criação do contrato)
+        when(geradorPdf.temModelo(any())).thenReturn(true);
+    }
 
     @Test
     void falhaNoPdfDeixaOContratoComoErro() {
