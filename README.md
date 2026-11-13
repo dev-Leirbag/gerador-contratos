@@ -90,7 +90,13 @@ SERVER_PORT=8082
 SPRING_PROFILES_ACTIVE=dev
 JWT_SEGREDO=troque-por-um-segredo-com-pelo-menos-32-caracteres
 ADMIN_SENHA_INICIAL=troque-por-uma-senha
+AWS_ACCESS_KEY_ID=a-chave-do-usuario-do-projeto-na-aws
+AWS_SECRET_ACCESS_KEY=o-segredo-dessa-chave
+AWS_REGION=us-east-1
+S3_BUCKET=nome-do-bucket-dos-contratos
 ```
+
+> Escreva os valores **sem aspas**: nem toda ferramenta tira as aspas, e a AWS recusa, por exemplo, a região `"us-east-1"`.
 
 O `.env` está no `.gitignore`, então **nunca vai para o GitHub**. O `JWT_SEGREDO` assina os tokens de login (mínimo de 32 caracteres) e o `ADMIN_SENHA_INICIAL` é a senha do primeiro usuário, criado só no profile `dev`. O Docker Compose lê esse arquivo para criar o usuário e a senha do banco.
 
@@ -118,6 +124,10 @@ O Spring **não lê o `.env` sozinho**. Passe as mesmas variáveis para a aplica
   $env:SPRING_PROFILES_ACTIVE="dev"
   $env:JWT_SEGREDO="troque-por-um-segredo-com-pelo-menos-32-caracteres"
   $env:ADMIN_SENHA_INICIAL="troque-por-uma-senha"
+  $env:AWS_ACCESS_KEY_ID="a-chave-do-usuario-do-projeto-na-aws"
+  $env:AWS_SECRET_ACCESS_KEY="o-segredo-dessa-chave"
+  $env:AWS_REGION="us-east-1"
+  $env:S3_BUCKET="nome-do-bucket-dos-contratos"
   .\mvnw.cmd spring-boot:run
   ```
 
@@ -164,6 +174,18 @@ O **Testcontainers** sobe um PostgreSQL 17 descartável, o Flyway aplica todas a
 Para criar um teste de integração novo, estenda a classe `TesteIntegracaoBase`: ela já cuida do container e da conexão.
 
 > Se aparecer `Could not find a valid Docker environment`, o Docker Desktop está fechado.
+
+### Teste com a AWS de verdade (opcional)
+
+Os testes normais **nunca** chamam a AWS: o S3 é simulado com mocks, e o CI não gasta créditos. Para conferir o bucket de verdade (o link temporário baixa o arquivo, expira e a URL sem assinatura é negada), carregue o `.env` e rode só esse teste:
+
+```powershell
+Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item "env:$($matches[1].Trim())" $matches[2] } }
+$env:TESTAR_AWS="true"
+.\mvnw.cmd test -Dtest=S3ArmazenamentoAdapterAwsTest
+```
+
+Cada execução custa uma fração de centavo dos créditos.
 
 ## 🐘 Banco de dados e migrations
 
