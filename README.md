@@ -50,9 +50,15 @@ Cada **empresa** (tenant) só enxerga os próprios clientes, contratos e arquivo
 
 ## ✨ Funcionalidades
 
-- **Login com JWT**, com os perfis `ADMIN` e `OPERADOR`. Só o `ADMIN` cadastra usuários.
+- **Login com JWT** e três perfis:
+  - `SUPER_ADMIN`: opera a plataforma e cadastra as empresas;
+  - `ADMIN`: administra a própria empresa e cadastra os usuários dela;
+  - `OPERADOR`: o dia a dia (clientes, documentos e contratos).
+
+  Quem tem um perfil também tem os de baixo: o `SUPER_ADMIN` também faz o que o `ADMIN` e o `OPERADOR` fazem.
 - **Multiempresa:** a empresa vem do token, nunca de um parâmetro que o usuário possa trocar.
-- **Cadastro** de empresas, usuários e clientes, com validação de CPF e CNPJ.
+- **Cadastro** de empresas, usuários e clientes, com validação de CPF e CNPJ. Uma empresa nova já nasce com o primeiro `ADMIN`, numa transação só: ou cria os dois, ou nenhum.
+- **Tipo de contrato conferido na criação:** só é aceito um tipo que tenha um modelo `.jrxml`.
 - **Leitura do documento (OCR)** do RG e da CNH:
   - junta a frente e o verso, ficando com o valor mais confiável de cada campo;
   - confere o dígito verificador do CPF e se as datas fazem sentido (nascimento no futuro, expedição antes do nascimento);
@@ -143,6 +149,10 @@ src/main/java/br/com/autodoc/api
 
 - **Token JWT** com o usuário, a empresa (`tenantId`) e o perfil. O token vence em 60 minutos.
 - **A empresa vem do token.** Todas as consultas filtram por ela, e um recurso de outra empresa responde **404**, e não 403, para nem revelar que ele existe.
+- **Quem cria empresas** é só o `SUPER_ADMIN`. Fora do profile `dev`, ninguém nasce `SUPER_ADMIN`: promova o primeiro direto no banco, uma vez só:
+  ```sql
+  UPDATE tb_usuario SET role = 'SUPER_ADMIN' WHERE email = 'voce@suaempresa.com';
+  ```
 - **Senhas** guardadas com BCrypt. O segredo do JWT vem de variável de ambiente e nunca vai para o Git.
 - **Os logs** mostram a empresa de cada requisição (`INFO [tenant=3]`), mas nunca o CPF, o RG ou o nome da mãe.
 - **As fotos dos documentos não são salvas**: elas só existem durante a requisição.
@@ -155,7 +165,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | Aba | Método | Caminho | O que faz |
 |---|---|---|---|
 | Login | `POST` | `/auth/login` | Recebe e-mail e senha e devolve o token |
-| Empresa | `POST` | `/tenants` | Cadastra uma empresa |
+| Empresa | `POST` | `/tenants` | Cadastra uma empresa e o primeiro administrador dela (só `SUPER_ADMIN`) |
 | Usuário | `POST` | `/usuarios` | Cadastra um usuário na sua empresa (só `ADMIN`) |
 | Cliente | `POST` | `/clientes` | Cadastra um cliente |
 | Cliente | `GET` | `/clientes` | Lista os clientes (`pagina`, `tamanho`) |
@@ -253,7 +263,7 @@ S3_BUCKET=nome-do-bucket-dos-contratos
 | `SERVER_PORT` | A porta da API (o padrão é 8082) |
 | `SPRING_PROFILES_ACTIVE` | `dev` liga o Swagger, mostra o SQL no log e cria o primeiro usuário |
 | `JWT_SEGREDO` | Assina os tokens de login (mínimo de 32 caracteres) |
-| `ADMIN_SENHA_INICIAL` | A senha do usuário `admin@teste.com`, criado só no profile `dev` |
+| `ADMIN_SENHA_INICIAL` | A senha do usuário `admin@teste.com` (`SUPER_ADMIN`), criado só no profile `dev` |
 | `OCR_PROVIDER` | `aws` (Textract) ou `tesseract` (grátis) |
 | `STORAGE_PROVIDER` | `s3` (AWS) ou `local` (grátis) |
 | `AWS_*` e `S3_BUCKET` | Só para quem usa a AWS |
@@ -288,7 +298,7 @@ A API sobe em `http://localhost:8082`. Na subida, o **Flyway** aplica as migrati
 
 Abra **http://localhost:8082/swagger-ui.html**. Os endpoints ficam separados nas abas **Login**, **Empresa**, **Usuário**, **Cliente**, **Contrato**, **Documento** e **Arquivo**.
 
-1. Na aba **Login**, execute o `POST /auth/login` com o usuário `admin@teste.com` e a senha do `ADMIN_SENHA_INICIAL`.
+1. Na aba **Login**, execute o `POST /auth/login` com o usuário `admin@teste.com` e a senha do `ADMIN_SENHA_INICIAL`. Ele é `SUPER_ADMIN` e também administra a "Empresa Teste", criada junto com ele.
 2. Pronto: o token da resposta já vale para todas as abas (não precisa colar no **Authorize**) e continua valendo se você recarregar a página.
 
 Fora do profile `dev`, o Swagger fica desligado (a página devolve 404).

@@ -1,9 +1,9 @@
 package br.com.autodoc.api.infra.config;
 
 import br.com.autodoc.api.adapters.in.service.TenantService;
-import br.com.autodoc.api.adapters.in.service.UsuarioService;
+import br.com.autodoc.api.adapters.in.web.dto.AdministradorDTO;
+import br.com.autodoc.api.adapters.in.web.dto.CadastroEmpresaDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
-import br.com.autodoc.api.adapters.in.web.dto.UsuarioDTO;
 import br.com.autodoc.api.application.domain.Perfil;
 import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import lombok.extern.slf4j.Slf4j;
@@ -13,7 +13,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * Só no profile dev: cria uma empresa e um usuário ADMIN na subida, para ser possível fazer o primeiro login.
+ * Só no profile dev: cria a "Empresa Teste" com o usuário admin@teste.com na subida, para ser possível fazer
+ * o primeiro login. Ele é SUPER_ADMIN: cadastra empresas e também trabalha como ADMIN da Empresa Teste.
  * A senha vem da variável de ambiente ADMIN_SENHA_INICIAL (nunca do código).
  */
 @Slf4j
@@ -25,40 +26,51 @@ public class DadosIniciaisDev implements CommandLineRunner {
 
     private final UsuarioRepositoryPort usuarioRepositoryPort;
     private final TenantService tenantService;
-    private final UsuarioService usuarioService;
     private final String senhaAdmin;
 
     public DadosIniciaisDev(UsuarioRepositoryPort usuarioRepositoryPort, TenantService tenantService,
-                            UsuarioService usuarioService, @Value("${ADMIN_SENHA_INICIAL:}") String senhaAdmin) {
+                            @Value("${ADMIN_SENHA_INICIAL:}") String senhaAdmin) {
         this.usuarioRepositoryPort = usuarioRepositoryPort;
         this.tenantService = tenantService;
-        this.usuarioService = usuarioService;
         this.senhaAdmin = senhaAdmin;
     }
 
     @Override
     public void run(String... args) {
-        if (usuarioRepositoryPort.existeEmail(EMAIL_ADMIN)) {
-            return;
+        if (!usuarioRepositoryPort.existeEmail(EMAIL_ADMIN)) {
+            if (senhaAdmin.isBlank()) {
+                log.warn("ADMIN_SENHA_INICIAL não definida: o usuário {} não foi criado", EMAIL_ADMIN);
+                return;
+            }
+            criarEmpresaTeste();
         }
-        if (senhaAdmin.isBlank()) {
-            log.warn("ADMIN_SENHA_INICIAL não definida: o usuário {} não foi criado", EMAIL_ADMIN);
-            return;
-        }
+        promoverASuperAdmin();
+    }
 
-        TenantDTO novaEmpresa = new TenantDTO();
-        novaEmpresa.setNomeFantasia("Empresa Teste");
-        novaEmpresa.setCnpj("11222333000181");
-        novaEmpresa.setAtivo(true);
-        TenantDTO empresa = tenantService.cadastrar(novaEmpresa);
+    private void criarEmpresaTeste() {
+        TenantDTO empresa = new TenantDTO();
+        empresa.setNomeFantasia("Empresa Teste");
+        empresa.setCnpj("11222333000181");
+        empresa.setAtivo(true);
 
-        UsuarioDTO admin = new UsuarioDTO();
+        AdministradorDTO admin = new AdministradorDTO();
         admin.setNome("Admin");
         admin.setEmail(EMAIL_ADMIN);
-        admin.setSenha(senhaAdmin);
-        admin.setPerfil(Perfil.ADMIN);
-        usuarioService.cadastrar(admin, empresa.getId());   // a senha é criptografada dentro do service
+        admin.setSenha(senhaAdmin);   // a senha é criptografada dentro do service
 
-        log.info("Usuário {} criado na empresa {}", EMAIL_ADMIN, empresa.getId());
+        CadastroEmpresaDTO criada = tenantService.cadastrarComAdministrador(new CadastroEmpresaDTO(empresa, admin));
+        log.info("Usuário {} criado na empresa {}", EMAIL_ADMIN, criada.getEmpresa().getId());
+    }
+
+    // O admin nasce ADMIN (como todo primeiro usuário de empresa) e aqui vira SUPER_ADMIN.
+    // Também promove o admin de um banco de dev criado antes de o perfil SUPER_ADMIN existir.
+    private void promoverASuperAdmin() {
+        usuarioRepositoryPort.buscarPorEmail(EMAIL_ADMIN)
+                .filter(usuario -> usuario.getPerfil() != Perfil.SUPER_ADMIN)
+                .ifPresent(usuario -> {
+                    usuario.setPerfil(Perfil.SUPER_ADMIN);
+                    usuarioRepositoryPort.salvar(usuario);
+                    log.info("Usuário {} agora é SUPER_ADMIN", EMAIL_ADMIN);
+                });
     }
 }

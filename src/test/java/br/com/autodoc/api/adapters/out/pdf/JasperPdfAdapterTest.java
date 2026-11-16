@@ -50,6 +50,13 @@ class JasperPdfAdapterTest {
     }
 
     @Test
+    void sabeQuaisTiposTemModelo() {
+        assertTrue(adapter.temModelo("PRESTACAO_SERVICO"));   // existe o prestacao_servico.jrxml
+        assertFalse(adapter.temModelo("TIPO_SEM_MODELO"));
+        assertFalse(adapter.temModelo(null));
+    }
+
+    @Test
     void tipoSemModeloLancaRegraNegocio() {
         Contrato semModelo = Contrato.novo("TIPO_QUE_NAO_EXISTE", 1L, 1L);
 

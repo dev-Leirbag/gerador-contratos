@@ -1,24 +1,32 @@
 package br.com.autodoc.api.application.service;
 
+import br.com.autodoc.api.adapters.in.web.dto.AdministradorDTO;
+import br.com.autodoc.api.adapters.in.web.dto.CadastroEmpresaDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
+import br.com.autodoc.api.application.domain.Perfil;
 import br.com.autodoc.api.application.domain.Tenant;
+import br.com.autodoc.api.application.domain.Usuario;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
+import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
+import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class TenantServiceImplTest {
 
     TenantRepositoryPort tenantRepositoryPort = mock(TenantRepositoryPort.class);
-    TenantServiceImpl service = new TenantServiceImpl(tenantRepositoryPort,
-            Mappers.getMapper(TenantDTOMapper.class));
+    UsuarioRepositoryPort usuarioRepositoryPort = mock(UsuarioRepositoryPort.class);
+    CriptografiaSenhaPort criptografiaSenhaPort = mock(CriptografiaSenhaPort.class);
+    TenantServiceImpl service = new TenantServiceImpl(tenantRepositoryPort, usuarioRepositoryPort,
+            criptografiaSenhaPort, Mappers.getMapper(TenantDTOMapper.class));
+
+    // ---------------------------------------------------------------- cadastrar
 
     @Test
     void cadastraEmpresaNova() {
@@ -48,7 +56,69 @@ class TenantServiceImplTest {
         verify(tenantRepositoryPort, never()).salvar(any());
     }
 
-    // ---------- helper ----------
+    @Test
+    void cnpjRepetidoComPontuacaoTambemEPego() {
+        // a conferência é feita com o CNPJ já sem pontuação, do jeito que ele fica guardado
+        when(tenantRepositoryPort.existeCnpj("11222333000181")).thenReturn(true);
+
+        assertThrows(RegraNegocioException.class, () -> service.cadastrar(dto("11.222.333/0001-81")));
+
+        verify(tenantRepositoryPort, never()).salvar(any());
+    }
+
+    // ---------------------------------------------------------------- cadastrarComAdministrador
+
+    @Test
+    void criaAEmpresaJaComOPrimeiroAdministrador() {
+        when(tenantRepositoryPort.salvar(any(Tenant.class))).thenAnswer(chamada -> {
+            Tenant tenant = chamada.getArgument(0);
+            tenant.setId(7L);
+            return tenant;
+        });
+        when(usuarioRepositoryPort.salvar(any(Usuario.class))).thenAnswer(chamada -> {
+            Usuario usuario = chamada.getArgument(0);
+            usuario.setId(30L);
+            return usuario;
+        });
+        when(criptografiaSenhaPort.criptografar("Senha@123")).thenReturn("hash-da-senha");
+
+        CadastroEmpresaDTO resultado = service.cadastrarComAdministrador(cadastro("11222333000181", "fulano@nova.com"));
+
+        assertEquals(7L, resultado.getEmpresa().getId());
+        assertEquals(30L, resultado.getAdministrador().getId());
+        assertNull(resultado.getAdministrador().getSenha());           // a senha não volta
+
+        ArgumentCaptor<Usuario> salvo = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepositoryPort).salvar(salvo.capture());
+        assertEquals(Perfil.ADMIN, salvo.getValue().getPerfil());       // o primeiro usuário é sempre ADMIN
+        assertEquals(7L, salvo.getValue().getTenantId());               // e é da empresa nova
+        assertEquals("hash-da-senha", salvo.getValue().getSenha());     // com a senha criptografada
+    }
+
+    @Test
+    void emailRepetidoNaoCriaNemAEmpresa() {
+        when(usuarioRepositoryPort.existeEmail("fulano@nova.com")).thenReturn(true);
+
+        RegraNegocioException exception = assertThrows(RegraNegocioException.class,
+                () -> service.cadastrarComAdministrador(cadastro("11222333000181", "fulano@nova.com")));
+
+        assertEquals("Já existe um usuário cadastrado com o e-mail informado.", exception.getMessage());
+        verify(tenantRepositoryPort, never()).salvar(any());
+        verify(usuarioRepositoryPort, never()).salvar(any());
+    }
+
+    @Test
+    void cnpjRepetidoNaoCriaNemOAdministrador() {
+        when(tenantRepositoryPort.existeCnpj("11222333000181")).thenReturn(true);
+
+        assertThrows(RegraNegocioException.class,
+                () -> service.cadastrarComAdministrador(cadastro("11.222.333/0001-81", "fulano@nova.com")));
+
+        verify(tenantRepositoryPort, never()).salvar(any());
+        verify(usuarioRepositoryPort, never()).salvar(any());
+    }
+
+    // ---------- helpers ----------
 
     private TenantDTO dto(String cnpj) {
         TenantDTO d = new TenantDTO();
@@ -58,4 +128,11 @@ class TenantServiceImplTest {
         return d;
     }
 
+    private CadastroEmpresaDTO cadastro(String cnpj, String emailDoAdmin) {
+        AdministradorDTO admin = new AdministradorDTO();
+        admin.setNome("Fulano");
+        admin.setEmail(emailDoAdmin);
+        admin.setSenha("Senha@123");
+        return new CadastroEmpresaDTO(dto(cnpj), admin);
+    }
 }

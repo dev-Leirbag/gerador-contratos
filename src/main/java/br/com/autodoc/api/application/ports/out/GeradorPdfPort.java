@@ -8,4 +8,7 @@ public interface GeradorPdfPort {
 
     byte[] gerar(Contrato contrato, Cliente cliente, Tenant tenant);
 
+    // Se existe um modelo para esse tipo de contrato (conferido na criação do contrato)
+    boolean temModelo(String tipoContrato);
+
 }

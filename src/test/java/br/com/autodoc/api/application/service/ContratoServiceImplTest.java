@@ -11,7 +11,9 @@ import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoExce
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
+import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
@@ -32,13 +34,21 @@ class ContratoServiceImplTest {
     ContratoRepositoryPort contratoRepositoryPort = mock(ContratoRepositoryPort.class);
     TenantRepositoryPort tenantRepositoryPort = mock(TenantRepositoryPort.class);
     ClienteRepositoryPort clienteRepositoryPort = mock(ClienteRepositoryPort.class);
+    GeradorPdfPort geradorPdfPort = mock(GeradorPdfPort.class);
     // "Hoje" congelado em 29/09/2026: as datas dos clientes nos testes são relativas a esse dia
     Clock clock = Clock.fixed(Instant.parse("2026-09-29T12:00:00Z"), ZoneOffset.UTC);
     ContratoServiceImpl service = new ContratoServiceImpl(contratoRepositoryPort,
             clienteRepositoryPort,
             tenantRepositoryPort,
+            geradorPdfPort,
             clock,
             Mappers.getMapper(ContratoDTOMapper.class));
+
+    @BeforeEach
+    void todoTipoTemModelo() {
+        // nos testes, o tipo do contrato tem modelo, a não ser no teste que diz o contrário
+        when(geradorPdfPort.temModelo(any())).thenReturn(true);
+    }
 
     // ---------------------------------------------------------------- criar
 
@@ -63,6 +73,18 @@ class ContratoServiceImplTest {
         verify(contratoRepositoryPort).salvar(salvo.capture());
         assertEquals(1L, salvo.getValue().getTenantId());
         assertEquals(StatusContrato.PENDENTE, salvo.getValue().getStatus());
+    }
+
+    @Test
+    void naoSalvaContratoDeTipoSemModelo(){
+        when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
+        when(clienteRepositoryPort.buscarPorId(1L, 1L)).thenReturn(Optional.of(clienteAtivo()));
+        when(geradorPdfPort.temModelo("Teste")).thenReturn(false);
+
+        RegraNegocioException exception = assertThrows(RegraNegocioException.class, () -> service.criar(dto(), 1L));
+
+        assertEquals("Não existe modelo para o tipo de contrato Teste", exception.getMessage());
+        verify(contratoRepositoryPort, never()).salvar(any());
     }
 
     @Test

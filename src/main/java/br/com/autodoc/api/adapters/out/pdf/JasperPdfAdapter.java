@@ -62,9 +62,18 @@ public class JasperPdfAdapter implements GeradorPdfPort {
         }
     }
 
+    @Override
+    public boolean temModelo(String tipoContrato) {
+        return tipoContrato != null && getClass().getClassLoader().getResource(caminhoDoModelo(tipoContrato)) != null;
+    }
+
+    private static String caminhoDoModelo(String tipoContrato) {
+        return PASTA_DOS_MODELOS + tipoContrato.toLowerCase(Locale.ROOT) + ".jrxml";
+    }
+
     // Visível no pacote para o teste conferir que cada modelo é compilado uma vez só
     JasperReport compilar(String tipoContrato) {
-        String caminho = PASTA_DOS_MODELOS + tipoContrato.toLowerCase(Locale.ROOT) + ".jrxml";
+        String caminho = caminhoDoModelo(tipoContrato);
         try (InputStream arquivo = getClass().getClassLoader().getResourceAsStream(caminho)) {
             if (arquivo == null) {
                 throw new RegraNegocioException("Não existe modelo para o tipo de contrato " + tipoContrato);

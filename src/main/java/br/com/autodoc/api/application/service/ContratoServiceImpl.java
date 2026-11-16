@@ -8,6 +8,7 @@ import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoExce
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
+import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 
 import java.time.Clock;
@@ -17,13 +18,15 @@ public class ContratoServiceImpl implements ContratoService {
     private final ContratoRepositoryPort contratoRepositoryPort;
     private final ClienteRepositoryPort clienteRepositoryPort;
     private final TenantRepositoryPort tenantRepositoryPort;
+    private final GeradorPdfPort geradorPdfPort;
     private final Clock clock;
     private final ContratoDTOMapper contratoDTOMapper;
 
-    public ContratoServiceImpl(ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, Clock clock, ContratoDTOMapper contratoDTOMapper) {
+    public ContratoServiceImpl(ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort, TenantRepositoryPort tenantRepositoryPort, GeradorPdfPort geradorPdfPort, Clock clock, ContratoDTOMapper contratoDTOMapper) {
         this.contratoRepositoryPort = contratoRepositoryPort;
         this.clienteRepositoryPort = clienteRepositoryPort;
         this.tenantRepositoryPort = tenantRepositoryPort;
+        this.geradorPdfPort = geradorPdfPort;
         this.clock = clock;
         this.contratoDTOMapper = contratoDTOMapper;
     }
@@ -33,6 +36,7 @@ public class ContratoServiceImpl implements ContratoService {
 
         validaEmpresaAtiva(tenantId);
         validarClienteParaContrato(contrato.getClienteId(), tenantId);
+        validarTipoContrato(contrato.getTipoContrato());
 
         Contrato contratoDomain = Contrato.novo(contrato.getTipoContrato(), contrato.getClienteId(), tenantId);
         contratoDomain = contratoRepositoryPort.salvar(contratoDomain);
@@ -96,6 +100,13 @@ public class ContratoServiceImpl implements ContratoService {
                 .orElseThrow(() -> new RegraNegocioException("Cliente não encontrado."));
 
         cliente.validarParaContrato(clock);
+    }
+
+    // Sem um modelo .jrxml para o tipo, o contrato nunca conseguiria ser gerado: melhor recusar já na criação
+    private void validarTipoContrato(String tipoContrato) {
+        if (!geradorPdfPort.temModelo(tipoContrato)) {
+            throw new RegraNegocioException("Não existe modelo para o tipo de contrato " + tipoContrato);
+        }
     }
 
     private Contrato buscarDominio(Long id, Long tenantId) {

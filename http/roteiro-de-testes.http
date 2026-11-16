@@ -1,0 +1,656 @@
+### =====================================================================================
+### ROTEIRO DE TESTES DA API (HTTP Client do IntelliJ)
+###
+### Como usar:
+###  1. Suba o banco (docker compose up -d) e a aplicação no profile dev.
+###  2. No topo deste arquivo, escolha o ambiente "dev" (a senha do admin vem do
+###     http-client.private.env.json, que fica fora do Git).
+###  3. Clique em "Run All Requests in File" (▶▶). Cada chamada confere o próprio resultado:
+###     a aba "Tests" mostra o que passou (verde) e o que falhou (vermelho).
+###
+### Dá para rodar quantas vezes quiser: CPF, CNPJ e e-mail são gerados de novo a cada rodada.
+### O bloco do OCR (DOCUMENTO) fica no fim e é manual: ele usa fotos suas e gasta crédito da AWS.
+### =====================================================================================
+
+
+### ---------- 0. SEGURANÇA ----------
+
+### 0.1 Sem token: 401
+GET {{host}}/clientes
+
+> {%
+    client.test("sem token devolve 401", () => client.assert(response.status === 401, "veio " + response.status));
+%}
+
+### 0.2 Login com a senha errada: 401
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@teste.com", "senha": "senha-errada" }
+
+> {%
+    client.test("senha errada devolve 401", () => client.assert(response.status === 401, "veio " + response.status));
+%}
+
+### 0.3 Login do admin: 200 com o token (e gera os dados aleatórios da rodada)
+< {%
+    function digitoCpf(numeros) {
+        const soma = numeros.reduce((total, n, i) => total + n * (numeros.length + 1 - i), 0);
+        const resto = (soma * 10) % 11;
+        return resto === 10 ? 0 : resto;
+    }
+    function cpf() {
+        const n = Array.from({length: 9}, () => Math.floor(Math.random() * 10));
+        n.push(digitoCpf(n));
+        n.push(digitoCpf(n));
+        return n.join("");
+    }
+    function cnpj() {
+        const n = Array.from({length: 8}, () => Math.floor(Math.random() * 10)).concat([0, 0, 0, 1]);
+        const digito = (base, pesos) => {
+            const resto = base.reduce((t, v, i) => t + v * pesos[i], 0) % 11;
+            return resto < 2 ? 0 : 11 - resto;
+        };
+        n.push(digito(n, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+        n.push(digito(n, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+        return n.join("");
+    }
+    const rodada = Date.now();
+    client.global.set("cpfAdulto", cpf());
+    client.global.set("cpfMenor", cpf());
+    client.global.set("cpfVencido", cpf());
+    const novoCnpj = cnpj();
+    client.global.set("cnpj", novoCnpj);
+    client.global.set("cnpjFormatado", novoCnpj.replace(/(d{2})(d{3})(d{3})(d{4})(d{2})/, "$1.$2.$3/$4-$5"));
+    client.global.set("emailAdminNovo", "admin" + rodada + "@nova.com");
+    client.global.set("emailOperador", "operador" + rodada + "@teste.com");
+%}
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@teste.com", "senha": "{{senhaAdmin}}" }
+
+> {%
+    client.test("login devolve 200 com o token", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.token, "sem token na resposta");
+    });
+    client.global.set("token", response.body.token);
+%}
+
+
+### ---------- 1. EMPRESA ----------
+
+### 1.1 Cadastrar empresa já com o primeiro admin (o admin@teste.com é SUPER_ADMIN): 201
+POST {{host}}/tenants
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "empresa": { "nomeFantasia": "Empresa do Roteiro", "cnpj": "{{cnpj}}", "ativo": true },
+  "administrador": { "nome": "Admin da Empresa Nova", "email": "{{emailAdminNovo}}", "senha": "Senha@123" } }
+
+> {%
+    client.test("cadastra a empresa e o admin dela", () => {
+        client.assert(response.status === 201, "veio " + response.status);
+        client.assert(response.body.empresa.cnpj === client.global.get("cnpj"), "o CNPJ não voltou só com números");
+        client.assert(response.body.administrador.id, "o admin não voltou com o id");
+        client.assert(response.body.administrador.senha === undefined, "a senha voltou na resposta!");
+    });
+%}
+
+### 1.2 O mesmo CNPJ de novo, agora com pontuação: 422
+POST {{host}}/tenants
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "empresa": { "nomeFantasia": "Empresa Repetida", "cnpj": "{{cnpjFormatado}}", "ativo": true },
+  "administrador": { "nome": "Outro", "email": "outro{{emailAdminNovo}}", "senha": "Senha@123" } }
+
+> {%
+    client.test("CNPJ repetido (com pontuação) devolve 422", () => {
+        client.assert(response.status === 422, "veio " + response.status);
+        client.assert(response.body.detail === "Já existe um CNPJ cadastrado", "detail: " + response.body.detail);
+    });
+%}
+
+### 1.3 Empresa sem nome, CNPJ inválido e e-mail inválido: 400 com a lista dos campos
+POST {{host}}/tenants
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "empresa": { "cnpj": "11111111111111", "ativo": true },
+  "administrador": { "nome": "Fulano", "email": "nao-e-email", "senha": "Senha@123" } }
+
+> {%
+    client.test("dados inválidos devolvem 400 com os campos", () => {
+        client.assert(response.status === 400, "veio " + response.status);
+        const campos = response.body.campos.map(c => c.campo);
+        ["empresa.cnpj", "empresa.nomeFantasia", "administrador.email"]
+            .forEach(c => client.assert(campos.includes(c), "faltou " + c + " em " + campos));
+    });
+%}
+
+### 1.4 O admin da empresa nova consegue entrar
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{emailAdminNovo}}", "senha": "Senha@123" }
+
+> {%
+    client.test("o admin novo entra", () => client.assert(response.status === 200, "veio " + response.status));
+    client.global.set("tokenEmpresaNova", response.body.token);
+%}
+
+### 1.5 E só enxerga a empresa dele: nenhum cliente das outras
+GET {{host}}/clientes
+Authorization: Bearer {{tokenEmpresaNova}}
+
+> {%
+    client.test("empresa nova começa vazia", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.total === 0, "total: " + response.body.total);
+    });
+%}
+
+
+### ---------- 2. USUÁRIO ----------
+
+### 2.1 Admin cadastra um operador: 201, e a senha não volta na resposta
+POST {{host}}/usuarios
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "Operador do Roteiro", "email": "{{emailOperador}}", "senha": "Senha@123", "perfil": "OPERADOR" }
+
+> {%
+    client.test("cadastra o operador sem devolver a senha", () => {
+        client.assert(response.status === 201, "veio " + response.status);
+        client.assert(response.body.senha === undefined, "a senha voltou na resposta!");
+    });
+%}
+
+### 2.2 O mesmo e-mail de novo: 422
+POST {{host}}/usuarios
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "Repetido", "email": "{{emailOperador}}", "senha": "Senha@123", "perfil": "OPERADOR" }
+
+> {%
+    client.test("e-mail repetido devolve 422", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 2.3 Login do operador
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{emailOperador}}", "senha": "Senha@123" }
+
+> {%
+    client.test("o operador consegue entrar", () => client.assert(response.status === 200, "veio " + response.status));
+    client.global.set("tokenOperador", response.body.token);
+%}
+
+### 2.4 Operador tentando cadastrar usuário: 403
+POST {{host}}/usuarios
+Authorization: Bearer {{tokenOperador}}
+Content-Type: application/json
+
+{ "nome": "Não pode", "email": "naopode{{$random.integer(1000000)}}@teste.com", "senha": "Senha@123", "perfil": "ADMIN" }
+
+> {%
+    client.test("operador não cadastra usuário (403)", () => client.assert(response.status === 403, "veio " + response.status));
+%}
+
+
+### 2.5 Operador tentando cadastrar empresa: 403
+POST {{host}}/tenants
+Authorization: Bearer {{tokenOperador}}
+Content-Type: application/json
+
+{ "empresa": { "nomeFantasia": "Não pode", "cnpj": "{{cnpj}}", "ativo": true },
+  "administrador": { "nome": "Não pode", "email": "naopode{{emailAdminNovo}}", "senha": "Senha@123" } }
+
+> {%
+    client.test("operador não cadastra empresa (403)", () => client.assert(response.status === 403, "veio " + response.status));
+%}
+
+### 2.6 O admin da empresa nova (ADMIN, não SUPER_ADMIN) também não cadastra empresa: 403
+POST {{host}}/tenants
+Authorization: Bearer {{tokenEmpresaNova}}
+Content-Type: application/json
+
+{ "empresa": { "nomeFantasia": "Não pode", "cnpj": "{{cnpj}}", "ativo": true },
+  "administrador": { "nome": "Não pode", "email": "naopode{{emailAdminNovo}}", "senha": "Senha@123" } }
+
+> {%
+    client.test("admin de empresa não cadastra empresa (403)", () => client.assert(response.status === 403, "veio " + response.status));
+%}
+
+
+### ---------- 3. CLIENTE ----------
+
+### 3.1 Cadastrar cliente adulto (CPF com pontuação): 201, e o CPF volta só com números
+POST {{host}}/clientes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeCompleto": "Maria do Roteiro", "cpf": "{{cpfAdulto}}", "rg": "123456789", "orgaoEmissor": "SSP/SP",
+  "dataEmissao": "2019-09-18", "dataValidade": "2099-01-01", "dataNascimento": "1990-05-21",
+  "nomeMae": "Ana do Roteiro", "naturalidade": "São Paulo - SP" }
+
+> {%
+    client.test("cadastra o cliente", () => {
+        client.assert(response.status === 201, "veio " + response.status);
+        client.assert(/^\d{11}$/.test(response.body.cpf), "CPF: " + response.body.cpf);
+    });
+    client.global.set("clienteId", response.body.id);
+%}
+
+### 3.2 O mesmo CPF de novo: 422
+POST {{host}}/clientes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeCompleto": "Repetida", "cpf": "{{cpfAdulto}}", "rg": "1", "orgaoEmissor": "SSP",
+  "dataEmissao": "2019-09-18", "dataValidade": "2099-01-01", "dataNascimento": "1990-05-21",
+  "nomeMae": "Ana", "naturalidade": "São Paulo" }
+
+> {%
+    client.test("CPF repetido devolve 422", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 3.3 CPF inválido: 400
+POST {{host}}/clientes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeCompleto": "CPF Errado", "cpf": "12345678900", "rg": "1", "orgaoEmissor": "SSP",
+  "dataEmissao": "2019-09-18", "dataValidade": "2099-01-01", "dataNascimento": "1990-05-21",
+  "nomeMae": "Ana", "naturalidade": "São Paulo" }
+
+> {%
+    client.test("CPF inválido devolve 400", () => client.assert(response.status === 400, "veio " + response.status));
+%}
+
+### 3.4 Buscar o cliente: 200
+GET {{host}}/clientes/{{clienteId}}
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("busca o cliente", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.nomeCompleto === "Maria do Roteiro", "nome: " + response.body.nomeCompleto);
+    });
+%}
+
+### 3.5 Listar com paginação: 200
+GET {{host}}/clientes?pagina=0&tamanho=5
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("lista paginada", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.itens.length <= 5, "veio mais que 5");
+        client.assert(response.body.total >= 1, "total: " + response.body.total);
+    });
+%}
+
+### 3.6 Atualizar o cliente: 200
+PUT {{host}}/clientes/{{clienteId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeCompleto": "Maria do Roteiro Atualizada", "cpf": "{{cpfAdulto}}", "rg": "123456789", "orgaoEmissor": "SSP/SP",
+  "dataEmissao": "2019-09-18", "dataValidade": "2099-01-01", "dataNascimento": "1990-05-21",
+  "nomeMae": "Ana do Roteiro", "naturalidade": "São Paulo - SP" }
+
+> {%
+    client.test("atualiza o cliente", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.nomeCompleto === "Maria do Roteiro Atualizada", "nome: " + response.body.nomeCompleto);
+    });
+%}
+
+### 3.7 Cliente que não existe: 404
+GET {{host}}/clientes/999999999
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("cliente inexistente devolve 404", () => client.assert(response.status === 404, "veio " + response.status));
+%}
+
+### 3.8 Cliente menor de idade (o cadastro aceita; o contrato, não)
+POST {{host}}/clientes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeCompleto": "Menor do Roteiro", "cpf": "{{cpfMenor}}", "rg": "2", "orgaoEmissor": "SSP",
+  "dataEmissao": "2024-01-01", "dataValidade": "2099-01-01", "dataNascimento": "2015-01-01",
+  "nomeMae": "Ana", "naturalidade": "São Paulo" }
+
+> {%
+    client.test("cadastra o menor", () => client.assert(response.status === 201, "veio " + response.status));
+    client.global.set("clienteMenorId", response.body.id);
+%}
+
+### 3.9 Cliente com o documento vencido
+POST {{host}}/clientes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeCompleto": "Vencido do Roteiro", "cpf": "{{cpfVencido}}", "rg": "3", "orgaoEmissor": "SSP",
+  "dataEmissao": "2010-01-01", "dataValidade": "2020-01-01", "dataNascimento": "1980-01-01",
+  "nomeMae": "Ana", "naturalidade": "São Paulo" }
+
+> {%
+    client.test("cadastra o do documento vencido", () => client.assert(response.status === 201, "veio " + response.status));
+    client.global.set("clienteVencidoId", response.body.id);
+%}
+
+
+### ---------- 4. CONTRATO ----------
+
+### 4.1 Contrato para o menor: 422
+POST {{host}}/contratos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "tipoContrato": "PRESTACAO_SERVICO", "clienteId": {{clienteMenorId}} }
+
+> {%
+    client.test("menor de idade não tem contrato (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.2 Contrato para o documento vencido: 422
+POST {{host}}/contratos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "tipoContrato": "PRESTACAO_SERVICO", "clienteId": {{clienteVencidoId}} }
+
+> {%
+    client.test("documento vencido não tem contrato (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.3 Criar o contrato: 201 PENDENTE
+POST {{host}}/contratos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "tipoContrato": "PRESTACAO_SERVICO", "clienteId": {{clienteId}} }
+
+> {%
+    client.test("cria o contrato PENDENTE", () => {
+        client.assert(response.status === 201, "veio " + response.status);
+        client.assert(response.body.status === "PENDENTE", "status: " + response.body.status);
+    });
+    client.global.set("contratoId", response.body.id);
+%}
+
+### 4.4 Download antes de gerar: 422
+GET {{host}}/contratos/{{contratoId}}/download
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("sem PDF ainda (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.5 Assinar antes de gerar: 422
+POST {{host}}/contratos/{{contratoId}}/assinar
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("não assina contrato PENDENTE (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.6 Gerar o PDF: 200 GERADO
+POST {{host}}/contratos/{{contratoId}}/gerar
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("gera o PDF", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.status === "GERADO", "status: " + response.body.status + " / " + response.body.motivoErro);
+    });
+%}
+
+### 4.7 Gerar de novo: 422
+POST {{host}}/contratos/{{contratoId}}/gerar
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("não gera duas vezes (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.8 Link de download: 200 com url e expiraEm
+GET {{host}}/contratos/{{contratoId}}/download
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("devolve o link", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.url && response.body.expiraEm, "sem url ou expiraEm");
+    });
+    const url = response.body.url;
+    // disco local: o link é da própria API (/arquivos?...); S3: é um link completo da AWS
+    const local = url.startsWith("/");
+    client.global.set("armazenamento", local ? "local" : "s3");
+    client.global.set("linkPdf", local ? client.environment.get("host") + url : url);
+%}
+
+### 4.9a Baixar o PDF pela API: DISCO LOCAL. Com o S3, este teste se pula sozinho (o 4.9b é que vale)
+GET {{linkPdf}}
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("baixa o PDF pela API", () => {
+        if (client.global.get("armazenamento") !== "local") return client.log("pulado: o armazenamento é o S3");
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.contentType.mimeType === "application/pdf", "tipo: " + response.contentType.mimeType);
+    });
+%}
+
+### 4.9b Baixar o PDF direto da AWS: S3. Vai SEM o token, porque o link já é assinado. Com o disco local, se pula sozinho
+GET {{linkPdf}}
+
+> {%
+    client.test("baixa o PDF do S3", () => {
+        if (client.global.get("armazenamento") !== "s3") return client.log("pulado: o armazenamento é o disco local");
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.contentType.mimeType === "application/pdf", "tipo: " + response.contentType.mimeType);
+    });
+%}
+
+### 4.10 Assinar: 200 ASSINADO
+POST {{host}}/contratos/{{contratoId}}/assinar
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("assina", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.status === "ASSINADO", "status: " + response.body.status);
+    });
+%}
+
+### 4.11 Cancelar um contrato assinado: 422
+POST {{host}}/contratos/{{contratoId}}/cancelar
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("assinado não cancela (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.12 Contrato de um tipo sem modelo: 422 já na criação
+POST {{host}}/contratos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "tipoContrato": "TIPO_SEM_MODELO", "clienteId": {{clienteId}} }
+
+> {%
+    client.test("tipo sem modelo devolve 422", () => {
+        client.assert(response.status === 422, "veio " + response.status);
+        client.assert(response.body.detail.startsWith("Não existe modelo"), "detail: " + response.body.detail);
+    });
+%}
+
+### 4.13 Tipo com caracteres estranhos: 400
+POST {{host}}/contratos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "tipoContrato": "../../outro", "clienteId": {{clienteId}} }
+
+> {%
+    client.test("tipo com ../ devolve 400", () => client.assert(response.status === 400, "veio " + response.status));
+%}
+
+### 4.14 Criar outro contrato e cancelar ainda PENDENTE: 200 CANCELADO
+POST {{host}}/contratos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "tipoContrato": "PRESTACAO_SERVICO", "clienteId": {{clienteId}} }
+
+> {%
+    client.test("cria o segundo contrato", () => client.assert(response.status === 201, "veio " + response.status));
+    client.global.set("contratoParaCancelarId", response.body.id);
+%}
+
+### 4.14b Cancelar o contrato PENDENTE
+POST {{host}}/contratos/{{contratoParaCancelarId}}/cancelar
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("cancela", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.status === "CANCELADO", "status: " + response.body.status);
+    });
+%}
+
+
+### 4.15 Listar só os ASSINADOS: todos os itens vêm com esse status
+GET {{host}}/contratos?status=ASSINADO&pagina=0&tamanho=50
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("o filtro por status funciona", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.itens.every(c => c.status === "ASSINADO"), "veio outro status");
+        client.assert(response.body.itens.some(c => c.id === client.global.get("contratoId")), "o contrato da rodada não veio");
+    });
+%}
+
+### 4.16 Status que não existe no filtro: 400
+GET {{host}}/contratos?status=XPTO
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("status inválido devolve 400", () => client.assert(response.status === 400, "veio " + response.status));
+%}
+
+
+### ---------- 5. ARQUIVO E ISOLAMENTO ----------
+
+### 5.1 Arquivo de outra empresa: 404
+GET {{host}}/arquivos?chave=tenants%2F999999%2Fcontratos%2F1.pdf
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("arquivo de outra empresa devolve 404", () => client.assert(response.status === 404, "veio " + response.status));
+%}
+
+### 5.2 Chave que tenta sair da pasta: 404
+GET {{host}}/arquivos?chave=tenants%2F1%2F..%2F..%2Fsegredo.txt
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("../ devolve 404", () => client.assert(response.status === 404, "veio " + response.status));
+%}
+
+
+### ---------- 6. DOCUMENTO (OCR): validações que NÃO gastam crédito ----------
+
+### 6.1 Um "arquivo" que é texto: 422, sem chamar o OCR
+POST {{host}}/documentos/extracao
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="frente"; filename="falso.jpg"
+Content-Type: image/jpeg
+
+isto é um texto com nome de foto
+--Limite
+Content-Disposition: form-data; name="tipo"
+
+RG
+--Limite--
+
+> {%
+    client.test("arquivo falso devolve 422", () => {
+        client.assert(response.status === 422, "veio " + response.status);
+        client.assert(response.body.detail.startsWith("Formato não suportado"), "detail: " + response.body.detail);
+    });
+%}
+
+### 6.2 Sem a frente: 400
+POST {{host}}/documentos/extracao
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="tipo"
+
+RG
+--Limite--
+
+> {%
+    client.test("sem a frente devolve 400", () => client.assert(response.status === 400, "veio " + response.status));
+%}
+
+
+### =====================================================================================
+### 7. DOCUMENTO (OCR) DE VERDADE: MANUAL
+### Troque os caminhos pelas suas fotos e rode um por vez. Cada lado é uma leitura paga no Textract
+### (e conta no limite de 50 por dia). As fotos não são salvas em lugar nenhum.
+### Confira: os campos lidos, o "revisar": true no nome da mãe e nos campos duvidosos.
+### =====================================================================================
+
+### 7.1 RG: frente e verso
+POST {{host}}/documentos/extracao
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="frente"; filename="frente.jpg"
+Content-Type: image/jpeg
+
+< C:/troque/pelo/caminho/da/frente-do-rg.jpg
+--Limite
+Content-Disposition: form-data; name="verso"; filename="verso.jpg"
+Content-Type: image/jpeg
+
+< C:/troque/pelo/caminho/do/verso-do-rg.jpg
+--Limite
+Content-Disposition: form-data; name="tipo"
+
+RG
+--Limite--
+
+### 7.2 CNH: só a frente
+POST {{host}}/documentos/extracao
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="frente"; filename="cnh.jpg"
+Content-Type: image/jpeg
+
+< C:/troque/pelo/caminho/da/cnh.jpg
+--Limite
+Content-Disposition: form-data; name="tipo"
+
+CNH
+--Limite--
