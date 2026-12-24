@@ -11,6 +11,7 @@ public interface ContratoDTOMapper {
 
     //DTO <> Dominio
 
+    @Mapping(target = "clienteNome", ignore = true) //O contrato só tem o id do cliente: quem preenche o nome é o service
     ContratoDTO toDto(Contrato contrato);
 
     @Mapping(target = "tenantId", ignore = true) //O tentant vem do token

@@ -25,5 +25,7 @@ public class ContratoDTO {
     @NotNull(message = "O ID do cliente é obrigatório")
     private Long clienteId;
 
+    private String clienteNome;    // preenchido pelo sistema, só para mostrar (o toDomain ignora)
+
     private String motivoErro;     // preenchido pelo sistema quando o status é ERRO (o toDomain ignora)
 }

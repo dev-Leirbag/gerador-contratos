@@ -58,6 +58,7 @@ class GeracaoContratoServiceImplTest {
         ContratoDTO resultado = service.gerar(42L, 3L);
 
         assertEquals(StatusContrato.GERADO, resultado.getStatus());
+        assertEquals("Maria da Silva", resultado.getClienteNome());
         verify(armazenamentoArquivoPort).salvar("tenants/3/contratos/42.pdf", new byte[]{1, 2, 3}, "application/pdf");
         assertEquals(List.of(StatusContrato.GERANDO, StatusContrato.GERADO), statusSalvos);   // salvou duas vezes
     }

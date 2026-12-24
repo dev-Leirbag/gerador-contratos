@@ -128,6 +128,17 @@ class ContratoControllerTest {
     }
 
     @Test
+    void listaOsTiposDeContratoDisponiveis() throws Exception {
+        when(contratoService.tiposDisponiveis()).thenReturn(List.of("PRESTACAO_SERVICO"));
+
+        mockMvc.perform(get("/contratos/tipos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("PRESTACAO_SERVICO"));
+
+        verify(contratoService, never()).buscarPorId(any(), any());   // "tipos" não foi lido como um id
+    }
+
+    @Test
     void cancelaContrato() throws Exception {
         when(contratoService.cancelar(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.CANCELADO));
 

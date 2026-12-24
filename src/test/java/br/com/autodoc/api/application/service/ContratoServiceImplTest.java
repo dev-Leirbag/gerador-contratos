@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -67,6 +68,7 @@ class ContratoServiceImplTest {
         assertEquals(StatusContrato.PENDENTE, resultado.getStatus());
         assertEquals("Teste", resultado.getTipoContrato());
         assertEquals(1L, resultado.getClienteId());
+        assertEquals("Maria da Silva", resultado.getClienteNome());
 
         // então: o que foi mandado salvar
         ArgumentCaptor<Contrato> salvo = ArgumentCaptor.forClass(Contrato.class);
@@ -150,8 +152,11 @@ class ContratoServiceImplTest {
     @Test
     void buscaContratoDaEmpresa(){
         when(contratoRepositoryPort.buscarPorId(10L, 1L)).thenReturn(Optional.of(contratoPendente(10L)));
+        when(clienteRepositoryPort.buscarPorId(1L, 1L)).thenReturn(Optional.of(clienteAtivo()));
 
         ContratoDTO resultado = service.buscarPorId(10L, 1L);
+
+        assertEquals("Maria da Silva", resultado.getClienteNome());
 
         assertEquals(10L, resultado.getId());
         assertEquals(StatusContrato.PENDENTE, resultado.getStatus());
@@ -183,6 +188,24 @@ class ContratoServiceImplTest {
     }
 
     @Test
+    void listaComONomeDoClienteFazendoUmaConsultaSo(){
+        // dois contratos da Maria (cliente 1) e um do João (cliente 2)
+        Contrato contratoDoJoao = Contrato.novo("PRESTACAO_SERVICO", 2L, 1L);
+        contratoDoJoao.setId(12L);
+        when(contratoRepositoryPort.listar(1L, null, 0, 10))
+                .thenReturn(new Pagina<>(List.of(contratoPendente(10L), contratoPendente(11L), contratoDoJoao), 0, 10, 3L));
+        when(clienteRepositoryPort.buscarPorIds(Set.of(1L, 2L), 1L))
+                .thenReturn(List.of(clienteComNome(1L, "Maria da Silva"), clienteComNome(2L, "João Souza")));
+
+        Pagina<ContratoDTO> resultado = service.listar(1L, null, 0, 10);
+
+        assertEquals(List.of("Maria da Silva", "Maria da Silva", "João Souza"),
+                resultado.itens().stream().map(ContratoDTO::getClienteNome).toList());
+        verify(clienteRepositoryPort, times(1)).buscarPorIds(any(), any());
+        verify(clienteRepositoryPort, never()).buscarPorId(any(), any());   // nenhuma consulta por contrato
+    }
+
+    @Test
     void listarSemStatusRepassaNullParaAPort(){
         when(contratoRepositoryPort.listar(1L, null, 0, 10))
                 .thenReturn(new Pagina<>(List.of(), 0, 10, 0L));
@@ -200,11 +223,13 @@ class ContratoServiceImplTest {
         Contrato pendente = contratoPendente(10L);
         when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
         when(contratoRepositoryPort.buscarPorId(10L, 1L)).thenReturn(Optional.of(pendente));
+        when(clienteRepositoryPort.buscarPorId(1L, 1L)).thenReturn(Optional.of(clienteAtivo()));
         when(contratoRepositoryPort.salvar(any(Contrato.class))).thenAnswer(chamada -> chamada.getArgument(0));
 
         ContratoDTO resultado = service.cancelar(10L, 1L);
 
         assertEquals(StatusContrato.CANCELADO, resultado.getStatus());
+        assertEquals("Maria da Silva", resultado.getClienteNome());
         verify(contratoRepositoryPort).salvar(pendente);
     }
 
@@ -245,11 +270,13 @@ class ContratoServiceImplTest {
         Contrato gerado = contratoGerado(10L);
         when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
         when(contratoRepositoryPort.buscarPorId(10L, 1L)).thenReturn(Optional.of(gerado));
+        when(clienteRepositoryPort.buscarPorId(1L, 1L)).thenReturn(Optional.of(clienteAtivo()));
         when(contratoRepositoryPort.salvar(any(Contrato.class))).thenAnswer(chamada -> chamada.getArgument(0));
 
         ContratoDTO resultado = service.assinar(10L, 1L);
 
         assertEquals(StatusContrato.ASSINADO, resultado.getStatus());
+        assertEquals("Maria da Silva", resultado.getClienteNome());
         verify(contratoRepositoryPort).salvar(gerado);
     }
 
@@ -283,7 +310,23 @@ class ContratoServiceImplTest {
         verify(contratoRepositoryPort, never()).salvar(any());
     }
 
+    // ---------------------------------------------------------------- tiposDisponiveis
+
+    @Test
+    void osTiposDisponiveisSaoOsQueTemModelo(){
+        when(geradorPdfPort.tiposDisponiveis()).thenReturn(List.of("PRESTACAO_SERVICO"));
+
+        assertEquals(List.of("PRESTACAO_SERVICO"), service.tiposDisponiveis());
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private Cliente clienteComNome(Long id, String nomeCompleto) {
+        Cliente c = clienteAtivo();
+        c.setId(id);
+        c.setNomeCompleto(nomeCompleto);
+        return c;
+    }
 
     private Tenant tenantAtivo(){
         return new Tenant((1L), "Empresa Teste", "11222333000181" ,true);
