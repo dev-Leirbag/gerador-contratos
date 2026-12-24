@@ -2,6 +2,7 @@ package br.com.autodoc.api.application.domain;
 
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class Contrato {
@@ -13,6 +14,13 @@ public class Contrato {
     private String motivoErro;
     private Long clienteId;
     private Long tenantId;
+
+    // A prova da assinatura
+    private String chavePdfAssinado;
+    private String hashPdfOriginal;
+    private String hashPdfAssinado;
+    private LocalDateTime assinadoEm;
+    private Long assinadoPor;      // o id do usuário que enviou o PDF assinado
 
     public Contrato() {
     }
@@ -82,15 +90,56 @@ public class Contrato {
         this.tenantId = tenantId;
     }
 
+    public String getChavePdfAssinado() {
+        return chavePdfAssinado;
+    }
+
+    public void setChavePdfAssinado(String chavePdfAssinado) {
+        this.chavePdfAssinado = chavePdfAssinado;
+    }
+
+    public String getHashPdfOriginal() {
+        return hashPdfOriginal;
+    }
+
+    public void setHashPdfOriginal(String hashPdfOriginal) {
+        this.hashPdfOriginal = hashPdfOriginal;
+    }
+
+    public String getHashPdfAssinado() {
+        return hashPdfAssinado;
+    }
+
+    public void setHashPdfAssinado(String hashPdfAssinado) {
+        this.hashPdfAssinado = hashPdfAssinado;
+    }
+
+    public LocalDateTime getAssinadoEm() {
+        return assinadoEm;
+    }
+
+    public void setAssinadoEm(LocalDateTime assinadoEm) {
+        this.assinadoEm = assinadoEm;
+    }
+
+    public Long getAssinadoPor() {
+        return assinadoPor;
+    }
+
+    public void setAssinadoPor(Long assinadoPor) {
+        this.assinadoPor = assinadoPor;
+    }
+
     public void iniciarGeracao(){
         exigirStatus(StatusContrato.PENDENTE, StatusContrato.ERRO);
         status = StatusContrato.GERANDO;
         motivoErro = null;
     }
 
-    public void concluirGeracao(String chavePdf){
+    public void concluirGeracao(String chavePdf, String hashPdfOriginal){
         exigirStatus(StatusContrato.GERANDO);
         this.chavePdf = chavePdf;
+        this.hashPdfOriginal = hashPdfOriginal;
         status = StatusContrato.GERADO;
     }
 
@@ -100,8 +149,20 @@ public class Contrato {
         status = StatusContrato.ERRO;
     }
 
-    public void marcarComoAssinado(){
+    // Conferido também ANTES de guardar o arquivo: senão, assinar de novo trocaria o PDF que já é a prova
+    public void validarParaAssinatura(){
         exigirStatus(StatusContrato.GERADO);
+    }
+
+    public void marcarComoAssinado(String chavePdfAssinado, String hashPdfAssinado, Long usuarioId, LocalDateTime agora){
+        validarParaAssinatura();
+        if (chavePdfAssinado == null || hashPdfAssinado == null) {
+            throw new RegraNegocioException("Envie o PDF assinado");
+        }
+        this.chavePdfAssinado = chavePdfAssinado;
+        this.hashPdfAssinado = hashPdfAssinado;
+        this.assinadoPor = usuarioId;
+        this.assinadoEm = agora;
         status = StatusContrato.ASSINADO;
     }
 

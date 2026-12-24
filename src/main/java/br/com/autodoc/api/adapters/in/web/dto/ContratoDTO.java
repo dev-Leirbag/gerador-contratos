@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Data
 @RequiredArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -28,4 +30,7 @@ public class ContratoDTO {
     private String clienteNome;    // preenchido pelo sistema, só para mostrar (o toDomain ignora)
 
     private String motivoErro;     // preenchido pelo sistema quando o status é ERRO (o toDomain ignora)
+
+    private LocalDateTime assinadoEm;    // preenchidos pelo sistema na assinatura (o toDomain ignora)
+    private String assinadoPor;          // o nome de quem enviou o PDF assinado
 }

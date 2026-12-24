@@ -7,6 +7,7 @@ import br.com.autodoc.api.application.domain.Cliente;
 import br.com.autodoc.api.application.domain.Contrato;
 import br.com.autodoc.api.application.domain.StatusContrato;
 import br.com.autodoc.api.application.domain.Tenant;
+import br.com.autodoc.api.application.domain.VersaoPdf;
 import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
@@ -145,25 +146,43 @@ class GeracaoContratoServiceImplTest {
         when(armazenamentoArquivoPort.gerarLinkTemporario("tenants/3/contratos/42.pdf", Duration.ofMinutes(10)))
                 .thenReturn("https://link-temporario");
 
-        LinkDownloadDTO link = service.baixar(42L, 3L);
+        LinkDownloadDTO link = service.baixar(42L, VersaoPdf.ORIGINAL, 3L);
 
         assertEquals("https://link-temporario", link.url());
         assertEquals(LocalDateTime.of(2026, 9, 29, 12, 10), link.expiraEm());
     }
 
     @Test
-    void contratoAssinadoTambemPodeSerBaixado() {
-        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(contrato(StatusContrato.ASSINADO)));
-        when(armazenamentoArquivoPort.gerarLinkTemporario(any(), any())).thenReturn("https://link-temporario");
+    void contratoAssinadoTemAsDuasVersoes() {
+        Contrato assinado = contrato(StatusContrato.ASSINADO);
+        assinado.setChavePdf("original.pdf");
+        assinado.setChavePdfAssinado("assinado.pdf");
+        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(assinado));
+        when(armazenamentoArquivoPort.gerarLinkTemporario("original.pdf", Duration.ofMinutes(10))).thenReturn("https://original");
+        when(armazenamentoArquivoPort.gerarLinkTemporario("assinado.pdf", Duration.ofMinutes(10))).thenReturn("https://assinado");
 
-        assertEquals("https://link-temporario", service.baixar(42L, 3L).url());
+        assertEquals("https://original", service.baixar(42L, VersaoPdf.ORIGINAL, 3L).url());
+        assertEquals("https://assinado", service.baixar(42L, VersaoPdf.ASSINADO, 3L).url());
+    }
+
+    @Test
+    void contratoSemAssinaturaNaoTemAVersaoAssinada() {
+        Contrato gerado = contrato(StatusContrato.GERADO);
+        gerado.setChavePdf("original.pdf");
+        when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(gerado));
+
+        RegraNegocioException exception = assertThrows(RegraNegocioException.class,
+                () -> service.baixar(42L, VersaoPdf.ASSINADO, 3L));
+
+        assertEquals("Este contrato não tem um PDF assinado", exception.getMessage());
+        verifyNoInteractions(armazenamentoArquivoPort);
     }
 
     @Test
     void contratoAindaNaoGeradoNaoTemDownload() {
         when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.of(contrato(StatusContrato.PENDENTE)));
 
-        assertThrows(RegraNegocioException.class, () -> service.baixar(42L, 3L));
+        assertThrows(RegraNegocioException.class, () -> service.baixar(42L, VersaoPdf.ORIGINAL, 3L));
 
         verifyNoInteractions(armazenamentoArquivoPort);
     }

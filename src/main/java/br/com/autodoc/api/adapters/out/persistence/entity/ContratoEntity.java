@@ -40,6 +40,21 @@ public class ContratoEntity {
     @Column(name = "tenant_id", nullable = false)
     private Long tenantId;
 
+    @Column(name = "chave_pdf_assinado", length = 500)
+    private String chavePdfAssinado;
+
+    @Column(name = "hash_pdf_original", length = 64)
+    private String hashPdfOriginal;
+
+    @Column(name = "hash_pdf_assinado", length = 64)
+    private String hashPdfAssinado;
+
+    @Column(name = "assinado_em")
+    private LocalDateTime assinadoEm;
+
+    @Column(name = "assinado_por")
+    private Long assinadoPor;
+
     @CreationTimestamp // o Hibernate preenche ao criar
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;

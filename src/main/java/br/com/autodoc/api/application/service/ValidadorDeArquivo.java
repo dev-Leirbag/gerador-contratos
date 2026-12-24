@@ -5,11 +5,13 @@ import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import java.util.Arrays;
 
 /**
- * Confere o arquivo ANTES de chamar o OCR: um arquivo recusado aqui não gasta crédito do Textract.
+ * Confere os arquivos enviados: o documento ANTES de chamar o OCR (um arquivo recusado aqui não gasta crédito
+ * do Textract) e o PDF assinado antes de guardar.
  */
 final class ValidadorDeArquivo {
 
     private static final int TAMANHO_MAXIMO = 5 * 1024 * 1024;   // 5 MB
+    private static final int TAMANHO_MAXIMO_PDF_ASSINADO = 10 * 1024 * 1024;   // 10 MB
 
     private ValidadorDeArquivo() {
     }
@@ -23,8 +25,17 @@ final class ValidadorDeArquivo {
         byte[] inicio = Arrays.copyOf(arquivo, 4);
         boolean jpeg = inicio[0] == (byte) 0xFF && inicio[1] == (byte) 0xD8;
         boolean png = inicio[0] == (byte) 0x89 && inicio[1] == 'P' && inicio[2] == 'N' && inicio[3] == 'G';
-        boolean pdf = inicio[0] == '%' && inicio[1] == 'P' && inicio[2] == 'D' && inicio[3] == 'F';
 
-        if (!jpeg && !png && !pdf) throw new RegraNegocioException("Formato não suportado. Envie JPG, PNG ou PDF");
+        if (!jpeg && !png && !ehPdf(inicio)) throw new RegraNegocioException("Formato não suportado. Envie JPG, PNG ou PDF");
+    }
+
+    static void validarPdfAssinado(byte[] arquivo) {
+        if (arquivo == null || arquivo.length == 0) throw new RegraNegocioException("Envie o PDF assinado");
+        if (arquivo.length > TAMANHO_MAXIMO_PDF_ASSINADO) throw new RegraNegocioException("O PDF assinado pode ter no máximo 10 MB");
+        if (!ehPdf(Arrays.copyOf(arquivo, 4))) throw new RegraNegocioException("O contrato assinado precisa ser um PDF");
+    }
+
+    private static boolean ehPdf(byte[] inicio) {
+        return inicio[0] == '%' && inicio[1] == 'P' && inicio[2] == 'D' && inicio[3] == 'F';
     }
 }
