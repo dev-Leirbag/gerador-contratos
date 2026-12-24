@@ -10,6 +10,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -104,7 +108,48 @@ class TenantSegurancaTest extends TesteIntegracaoBase {
                 .andExpect(jsonPath("$.detail").value("Já existe um CNPJ cadastrado"));
     }
 
+    @Test
+    void superAdminListaTodasAsEmpresasEmOrdemDeNome() throws Exception {
+        criarEmpresa("Zebra", "12345678000195", "zebra@nova.com");
+        criarEmpresa("Abelha", "11444777000161", "abelha@nova.com");
+
+        String resposta = mockMvc.perform(get("/tenants").param("tamanho", "100").with(comPerfil("SUPER_ADMIN")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // o banco dos testes pode ter outras empresas: confere só a ordem das duas criadas aqui
+        List<String> nomes = JsonPath.read(resposta, "$.itens[*].nomeFantasia");
+        assertTrue(nomes.contains("Abelha") && nomes.contains("Zebra"), "vieram: " + nomes);
+        assertTrue(nomes.indexOf("Abelha") < nomes.indexOf("Zebra"), "fora de ordem: " + nomes);
+    }
+
+    @Test
+    void aListaDeEmpresasRespeitaAPagina() throws Exception {
+        criarEmpresa("Zebra", "12345678000195", "zebra@nova.com");
+        criarEmpresa("Abelha", "11444777000161", "abelha@nova.com");
+
+        mockMvc.perform(get("/tenants").param("tamanho", "1").with(comPerfil("SUPER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens.length()").value(1))
+                .andExpect(jsonPath("$.total").value(greaterThanOrEqualTo(2)));
+    }
+
+    @Test
+    void adminEOperadorNaoListamAsEmpresas() throws Exception {
+        mockMvc.perform(get("/tenants").with(comPerfil("ADMIN"))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/tenants").with(comPerfil("OPERADOR"))).andExpect(status().isForbidden());
+    }
+
     // ---------- helpers ----------
+
+    private void criarEmpresa(String nomeFantasia, String cnpj, String emailDoAdmin) throws Exception {
+        mockMvc.perform(post("/tenants").with(comPerfil("SUPER_ADMIN")).contentType(APPLICATION_JSON)
+                        .content("""
+                                { "empresa": { "nomeFantasia": "%s", "cnpj": "%s", "ativo": true },
+                                  "administrador": { "nome": "Fulano", "email": "%s", "senha": "Senha@123" } }
+                                """.formatted(nomeFantasia, cnpj, emailDoAdmin)))
+                .andExpect(status().isCreated());
+    }
 
     private RequestPostProcessor comPerfil(String perfil) {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_" + perfil));

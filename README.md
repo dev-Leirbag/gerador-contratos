@@ -167,6 +167,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | Login | `POST` | `/auth/login` | Recebe e-mail e senha e devolve o token |
 | Login | `GET` | `/auth/me` | Devolve o usuário logado, com o perfil e a empresa |
 | Empresa | `POST` | `/tenants` | Cadastra uma empresa e o primeiro administrador dela (só `SUPER_ADMIN`) |
+| Empresa | `GET` | `/tenants` | Lista todas as empresas (só `SUPER_ADMIN`; `pagina`, `tamanho`) |
 | Usuário | `POST` | `/usuarios` | Cadastra um usuário na sua empresa (só `ADMIN`) |
 | Usuário | `GET` | `/usuarios` | Lista os usuários da sua empresa (só `ADMIN`; `pagina`, `tamanho`) |
 | Cliente | `POST` | `/clientes` | Cadastra um cliente |
