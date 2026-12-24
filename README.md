@@ -306,6 +306,7 @@ S3_BUCKET=nome-do-bucket-dos-contratos
 | `JWT_SEGREDO` | Assina os tokens de login (mínimo de 32 caracteres) |
 | `ADMIN_SENHA_INICIAL` | A senha do usuário `admin@teste.com` (`SUPER_ADMIN`), criado só no profile `dev` |
 | `RABBITMQ_USER` e `RABBITMQ_PASSWORD` | O acesso à fila. O Docker Compose cria o RabbitMQ com eles. O endereço padrão é `localhost:5672` (para mudar: `RABBITMQ_HOST` e `RABBITMQ_PORT`) |
+| `CORS_ORIGENS` | Opcional. O endereço do front, se for diferente do da API (veja [Imagem Docker e produção](#-imagem-docker-e-produção)) |
 | `OCR_PROVIDER` | `aws` (Textract) ou `tesseract` (grátis) |
 | `STORAGE_PROVIDER` | `s3` (AWS) ou `local` (grátis) |
 | `AWS_*` e `S3_BUCKET` | Só para quem usa a AWS |
@@ -439,6 +440,7 @@ curl.exe http://localhost:8082/actuator/health      # {"status":"UP"}
 - **Para parar**, dê tempo de as requisições em andamento terminarem: `docker stop -t 30 gerador-contratos-api`. A API espera até 20 segundos, e o padrão do Docker é matar o container em 10.
 - **O RabbitMQ contratado** (CloudAMQP, Amazon MQ...) costuma pedir `RABBITMQ_SSL=true`, `RABBITMQ_PORT=5671` e o `RABBITMQ_VHOST` da conta.
 - **Atrás de um proxy**, a API usa o `X-Forwarded-Proto` e o `X-Forwarded-For`. Deixe a porta 8082 acessível só para o proxy, senão qualquer um inventa esses headers.
+- **O front noutro endereço (CORS):** se o front ficar em `https://app.meudominio.com` e a API em `https://api.meudominio.com`, informe `CORS_ORIGENS=https://app.meudominio.com` (mais de um: separe por vírgula). Só esses endereços podem chamar a API pelo navegador, e um valor com `*` ou com barra no fim não deixa a API subir. Com o mesmo endereço para os dois, deixe vazio.
 - **Com `STORAGE_PROVIDER=local`**, os PDFs somem junto com o container. Para guardar, acrescente `-v contratos-pdf:/app/arquivos`.
 - **O `OCR_PROVIDER=tesseract` não funciona na imagem**, porque ela não tem o Tesseract instalado. Em produção, use o `aws`.
 
