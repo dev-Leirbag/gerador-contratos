@@ -44,7 +44,7 @@ flowchart LR
 1. O usuário da empresa envia a foto do documento do cliente (frente e verso).
 2. O **OCR** lê os campos (nome, CPF, RG, órgão emissor, datas, nome da mãe e naturalidade) e diz quais precisam de revisão.
 3. O usuário confere, corrige e cadastra o cliente.
-4. A API confere as regras, **gera o contrato em PDF** com JasperReports e guarda o arquivo.
+4. A API confere as regras, responde na hora e **gera o contrato em PDF** em segundo plano, com JasperReports.
 5. O download é por um link temporário, que vale 10 minutos.
 
 Cada **empresa** (tenant) só enxerga os próprios clientes, contratos e arquivos.
@@ -69,7 +69,7 @@ Cada **empresa** (tenant) só enxerga os próprios clientes, contratos e arquivo
   - tem limite de 50 leituras por empresa por dia, para ninguém gastar todos os créditos.
 - **Contratos:** criar, listar (com filtro por status e paginação), gerar o PDF, baixar, assinar e cancelar.
 - **Assinatura com prova:** a empresa envia o PDF assinado e digitalizado. A API guarda o arquivo junto com o original e registra quem enviou, quando e o *hash* (SHA-256) dos dois, a "impressão digital" que mostra se um arquivo foi trocado depois.
-- **Geração do PDF** com JasperReports. Se der erro, o contrato fica em `ERRO`, com o motivo, e dá para tentar de novo.
+- **Geração do PDF em segundo plano**, com JasperReports e uma fila no RabbitMQ: ninguém fica esperando. Se der erro, o contrato fica em `ERRO`, com o motivo, e dá para tentar de novo.
 - **Dois jeitos de rodar:** com a AWS (Textract e S3) ou **de graça** (Tesseract e disco local), trocando só a configuração.
 - **Swagger** separado por abas. Depois do login, o token vale sozinho para todas as abas.
 - **Erros padronizados** no formato [Problem Details (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457).
@@ -83,11 +83,12 @@ Cada **empresa** (tenant) só enxerga os próprios clientes, contratos e arquivo
 | Banco de dados | PostgreSQL 17 (local com Docker Compose) e Flyway para as migrations |
 | Segurança | Spring Security com JWT (OAuth2 Resource Server, HS256) |
 | PDF | JasperReports 7.1.1 e PDFBox 3 |
+| Fila | RabbitMQ 4 (Spring AMQP) |
 | OCR | Amazon Textract **ou** Tesseract (Tess4J) |
 | Armazenamento | Amazon S3 (link pré-assinado) **ou** disco local |
 | Documentação | springdoc-openapi 3 (Swagger UI) |
 | Produtividade | Lombok e MapStruct 1.6.3 |
-| Testes | JUnit 5, Mockito, Testcontainers (PostgreSQL de verdade) e ArchUnit |
+| Testes | JUnit 5, Mockito, Testcontainers (PostgreSQL e RabbitMQ de verdade) e ArchUnit |
 | CI | GitHub Actions |
 
 ## 🏛️ Arquitetura
@@ -98,6 +99,7 @@ O projeto segue a **arquitetura hexagonal** (ports and adapters). As regras de n
 flowchart LR
     subgraph IN [Adapters de entrada]
         C[Controllers REST]
+        FC[Consumidor da fila]
         S[Interfaces dos services<br/>+ DTOs e mappers]
     end
     subgraph CORE [Núcleo: Java puro]
@@ -110,12 +112,14 @@ flowchart LR
         OCR[OCR<br/>Textract ou Tesseract]
         PDF[PDF<br/>JasperReports]
         ARM[Arquivos<br/>S3 ou disco local]
+        FILA[Fila<br/>RabbitMQ]
         SEG[Senha e token<br/>BCrypt e JWT]
     end
     C --> S --> SI
+    FC --> S
     SI --> D
     SI --> P
-    P -. implementada por .-> DB & OCR & PDF & ARM & SEG
+    P -. implementada por .-> DB & OCR & PDF & ARM & FILA & SEG
 ```
 
 ```
@@ -125,8 +129,10 @@ src/main/java/br/com/autodoc/api
 │  ├─ ports/out/               ← o que o núcleo precisa do mundo de fora (interfaces)
 │  └─ service/                 ← as implementações dos services (sem @Service: os beans ficam no ServicesConfig)
 ├─ adapters/
+│  ├─ fila/                    ← a mensagem da fila, usada por quem publica e por quem consome
 │  ├─ in/
 │  │  ├─ controller/           ← endpoints REST: só recebem e chamam o service
+│  │  ├─ fila/                 ← o consumidor: recebe a mensagem e chama o service
 │  │  ├─ service/              ← as interfaces dos services, que falam DTO
 │  │  └─ web/                  ← DTOs, mappers (MapStruct), tratamento de erros e o tenant do token
 │  └─ out/
@@ -134,6 +140,7 @@ src/main/java/br/com/autodoc/api
 │     ├─ ocr/                  ← Textract, Tesseract e o OCR desligado
 │     ├─ pdf/                  ← JasperReports
 │     ├─ armazenamento/        ← S3 e disco local
+│     ├─ fila/                 ← publica no RabbitMQ
 │     └─ security/             ← BCrypt e JWT
 └─ infra/config/               ← a montagem: beans dos services, segurança, Swagger, AWS
 ```
@@ -184,7 +191,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | Contrato | `GET` | `/contratos` | Lista os contratos (`status`, `pagina`, `tamanho`) |
 | Contrato | `GET` | `/contratos/{id}` | Busca um contrato |
 | Contrato | `GET` | `/contratos/tipos` | Lista os tipos de contrato que têm modelo |
-| Contrato | `POST` | `/contratos/{id}/gerar` | Gera o PDF |
+| Contrato | `POST` | `/contratos/{id}/gerar` | Põe a geração do PDF na fila e responde 202, com o contrato `GERANDO` |
 | Contrato | `GET` | `/contratos/{id}/download` | Devolve o link de download e quando ele expira. Com `?versao=assinado`, o do PDF assinado |
 | Contrato | `POST` | `/contratos/{id}/assinar` | Recebe o PDF assinado (multipart: `arquivo`, até 10 MB) e registra quem e quando |
 | Contrato | `POST` | `/contratos/{id}/cancelar` | Cancela |
@@ -225,7 +232,7 @@ stateDiagram-v2
     PENDENTE --> GERANDO: gerar
     ERRO --> GERANDO: gerar de novo
     GERANDO --> GERADO: PDF guardado
-    GERANDO --> ERRO: falha no PDF ou no armazenamento
+    GERANDO --> ERRO: falha no PDF, no armazenamento ou na fila
     GERADO --> ASSINADO: enviar o PDF assinado
     PENDENTE --> CANCELADO: cancelar
     GERADO --> CANCELADO: cancelar
@@ -235,6 +242,29 @@ stateDiagram-v2
 ```
 
 Para gerar, a empresa precisa estar ativa, e o cliente precisa ser maior de idade e ter o documento dentro da validade (o RG não tem validade, então sempre passa). Se alguma regra falhar, nada muda e o contrato continua como estava.
+
+**A geração em segundo plano:**
+
+```mermaid
+sequenceDiagram
+    participant U as Usuário
+    participant A as API
+    participant F as RabbitMQ
+    participant C as Consumidor (na própria API)
+    U->>A: POST /contratos/1/gerar
+    A->>A: confere as regras e salva GERANDO
+    A->>F: { contratoId, tenantId }
+    F-->>A: guardei
+    A-->>U: 202, GERANDO
+    F->>C: entrega a mensagem
+    C->>C: gera e guarda o PDF, salva GERADO (ou ERRO)
+    U->>A: GET /contratos/1 (até sair do GERANDO)
+```
+
+- **Mensagem repetida:** a fila pode entregar a mesma duas vezes. Um contrato que não está mais `GERANDO` é ignorado.
+- **O consumidor falhou** (o banco fora do ar, por exemplo): são 3 tentativas. Depois, a mensagem vai para a fila `contratos.geracao.falhas`, e o contrato fica em `ERRO`.
+- **RabbitMQ fora do ar:** o contrato fica em `ERRO` na hora, e o resto da API continua funcionando.
+- **A mensagem só tem ids:** nenhum dado pessoal passa pela fila.
 
 ## 🚀 Como rodar
 
@@ -258,6 +288,8 @@ SERVER_PORT=8082
 SPRING_PROFILES_ACTIVE=dev
 JWT_SEGREDO=troque-por-um-segredo-com-pelo-menos-32-caracteres
 ADMIN_SENHA_INICIAL=troque-por-uma-senha
+RABBITMQ_USER=gerador
+RABBITMQ_PASSWORD=troque-por-outra-senha
 OCR_PROVIDER=aws
 STORAGE_PROVIDER=s3
 AWS_ACCESS_KEY_ID=a-chave-do-usuario-do-projeto-na-aws
@@ -273,6 +305,7 @@ S3_BUCKET=nome-do-bucket-dos-contratos
 | `SPRING_PROFILES_ACTIVE` | `dev` liga o Swagger, mostra o SQL no log e cria o primeiro usuário |
 | `JWT_SEGREDO` | Assina os tokens de login (mínimo de 32 caracteres) |
 | `ADMIN_SENHA_INICIAL` | A senha do usuário `admin@teste.com` (`SUPER_ADMIN`), criado só no profile `dev` |
+| `RABBITMQ_USER` e `RABBITMQ_PASSWORD` | O acesso à fila. O Docker Compose cria o RabbitMQ com eles. O endereço padrão é `localhost:5672` (para mudar: `RABBITMQ_HOST` e `RABBITMQ_PORT`) |
 | `OCR_PROVIDER` | `aws` (Textract) ou `tesseract` (grátis) |
 | `STORAGE_PROVIDER` | `s3` (AWS) ou `local` (grátis) |
 | `AWS_*` e `S3_BUCKET` | Só para quem usa a AWS |
@@ -281,13 +314,15 @@ S3_BUCKET=nome-do-bucket-dos-contratos
 
 O `.env` está no `.gitignore`, então **nunca vai para o GitHub**.
 
-### 2. Suba o banco
+### 2. Suba o banco e a fila
 
 ```powershell
 docker compose up -d
 ```
 
-Isso sobe o container `GeradorContrato` com o PostgreSQL 17 na porta **5431** (e não na 5432 padrão, para não brigar com um PostgreSQL que já esteja instalado na máquina).
+Isso sobe o container `GeradorContrato` com o PostgreSQL 17 na porta **5431** (e não na 5432 padrão, para não brigar com um PostgreSQL que já esteja instalado na máquina), e o `GeradorContratoFila` com o RabbitMQ na porta **5672**.
+
+O painel da fila fica em **http://localhost:15672** (entre com o `RABBITMQ_USER` e o `RABBITMQ_PASSWORD`): em **Queues**, dá para ver as mensagens passando.
 
 ### 3. Rode a aplicação
 
@@ -358,7 +393,7 @@ POST /contratos
 { "tipoContrato": "PRESTACAO_SERVICO", "clienteId": 1 }
 ```
 
-**4. Gerar o PDF:** `POST /contratos/1/gerar` devolve o contrato com o status `GERADO` (ou `ERRO`, com o `motivoErro`).
+**4. Gerar o PDF:** `POST /contratos/1/gerar` responde **202** na hora, com o status `GERANDO`. O PDF sai em segundo plano: consulte o `GET /contratos/1` até o status virar `GERADO` (ou `ERRO`, com o `motivoErro`).
 
 **5. Baixar:** `GET /contratos/1/download` devolve o link e quando ele expira:
 
@@ -394,13 +429,15 @@ A imagem tem só o JRE e o `.jar`, roda com um usuário que não é o root e usa
 ```powershell
 docker build -t gerador-contratos-api .
 docker run --rm --name gerador-contratos-api -p 8082:8082 --env-file .env -e SPRING_PROFILES_ACTIVE=prod `
-  -e DATABASE_URL=jdbc:postgresql://host.docker.internal:5431/GeradorContrato gerador-contratos-api
+  -e DATABASE_URL=jdbc:postgresql://host.docker.internal:5431/GeradorContrato `
+  -e RABBITMQ_HOST=host.docker.internal gerador-contratos-api
 curl.exe http://localhost:8082/actuator/health      # {"status":"UP"}
 ```
 
 - **O `.env` nunca entra na imagem.** Em produção, os segredos são variáveis de ambiente do servidor.
-- **A saúde:** o `GET /actuator/health` responde sem token. É o único endpoint do Actuator que existe. Ele fica `DOWN` se o banco cair.
+- **A saúde:** o `GET /actuator/health` responde sem token. É o único endpoint do Actuator que existe. Ele fica `DOWN` se o banco cair, mas não se o RabbitMQ cair, porque aí só a geração do PDF para.
 - **Para parar**, dê tempo de as requisições em andamento terminarem: `docker stop -t 30 gerador-contratos-api`. A API espera até 20 segundos, e o padrão do Docker é matar o container em 10.
+- **O RabbitMQ contratado** (CloudAMQP, Amazon MQ...) costuma pedir `RABBITMQ_SSL=true`, `RABBITMQ_PORT=5671` e o `RABBITMQ_VHOST` da conta.
 - **Atrás de um proxy**, a API usa o `X-Forwarded-Proto` e o `X-Forwarded-For`. Deixe a porta 8082 acessível só para o proxy, senão qualquer um inventa esses headers.
 - **Com `STORAGE_PROVIDER=local`**, os PDFs somem junto com o container. Para guardar, acrescente `-v contratos-pdf:/app/arquivos`.
 - **O `OCR_PROVIDER=tesseract` não funciona na imagem**, porque ela não tem o Tesseract instalado. Em produção, use o `aws`.
@@ -413,7 +450,7 @@ Com o **Docker Desktop aberto**:
 .\mvnw.cmd verify
 ```
 
-São quase 250 testes, de três tipos:
+São mais de 300 testes, de três tipos:
 
 | Tipo | O que testa | Exemplo |
 |---|---|---|
@@ -423,7 +460,7 @@ São quase 250 testes, de três tipos:
 
 O **Testcontainers** sobe um PostgreSQL 17 descartável, o Flyway aplica as migrations, os testes rodam e o container é apagado no final. Para criar um teste de integração novo, estenda a `TesteIntegracaoBase`: ela já cuida do container e da conexão.
 
-**Os testes nunca chamam a AWS** (nem gastam créditos). O Textract e o S3 são simulados com mocks, e os testes de integração usam um armazenamento em memória.
+**Os testes nunca chamam a AWS** (nem gastam créditos). O Textract e o S3 são simulados com mocks, e os testes de integração usam um armazenamento em memória. A fila também é falsa (gera o PDF na hora), menos no `FilaDeGeracaoFluxoTest`, que sobe um RabbitMQ descartável.
 
 > Se aparecer `Could not find a valid Docker environment`, o Docker Desktop está fechado.
 
@@ -452,7 +489,7 @@ docker exec -it GeradorContrato psql -U seu_usuario -d GeradorContrato -c "\d"
 # Ver quais migrations já rodaram
 docker exec -it GeradorContrato psql -U seu_usuario -d GeradorContrato -c "SELECT version, description, success FROM flyway_schema_history;"
 
-# Apagar o banco local e começar do zero (APAGA TODOS OS DADOS)
+# Apagar o banco e a fila locais e começar do zero (APAGA TODOS OS DADOS)
 docker compose down -v
 ```
 
@@ -494,12 +531,13 @@ As tasks ficam no [board do projeto](https://github.com/users/dev-Leirbag/projec
 - [x] Leitura do RG e da CNH com o Textract, frente e verso, e o endpoint de upload
 - [x] Contrato em PDF com JasperReports, guardado no S3, e o fluxo completo de geração
 - [x] Versões gratuitas do OCR (Tesseract) e do armazenamento (disco local)
+- [x] Geração do PDF em segundo plano, com o RabbitMQ
 
 **Ideias para as próximas versões** (o board é a fonte da verdade):
 
 - [ ] Front-end (tecnologia ainda a definir)
 - [ ] Mais tipos de contrato e modelos mais caprichados no Jaspersoft Studio
 - [ ] Ajustar a leitura do Tesseract com fotos reais de RG e CNH
-- [ ] Geração do PDF em segundo plano, se ficar lenta (o `POST /gerar` devolveria `GERANDO`)
+- [ ] Recuperar o contrato que ficar `GERANDO` se a API cair entre salvar e pôr na fila (*Transactional Outbox*)
 - [ ] Limite de leituras guardado no banco (hoje ele zera quando a aplicação reinicia)
 - [ ] Deploy

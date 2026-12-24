@@ -553,12 +553,26 @@ Content-Type: application/pdf
     client.test("não assina contrato PENDENTE (422)", () => client.assert(response.status === 422, "veio " + response.status));
 %}
 
-### 4.6 Gerar o PDF: 200 GERADO
+### 4.6 Gerar o PDF: 202 GERANDO (o PDF sai em segundo plano, pela fila)
 POST {{host}}/contratos/{{contratoId}}/gerar
 Authorization: Bearer {{token}}
 
 > {%
-    client.test("gera o PDF", () => {
+    client.test("responde na hora com GERANDO", () => {
+        client.assert(response.status === 202, "veio " + response.status);
+        client.assert(response.body.status === "GERANDO", "status: " + response.body.status + " / " + response.body.motivoErro);
+    });
+    // dá 5 segundos para a fila gerar o PDF, antes do próximo teste
+    const fim = Date.now() + 5000;
+    while (Date.now() < fim) { }
+%}
+
+### 4.6b O contrato virou GERADO sozinho (se vier GERANDO, rode este de novo)
+GET {{host}}/contratos/{{contratoId}}
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("o PDF foi gerado em segundo plano", () => {
         client.assert(response.status === 200, "veio " + response.status);
         client.assert(response.body.status === "GERADO", "status: " + response.body.status + " / " + response.body.motivoErro);
     });
