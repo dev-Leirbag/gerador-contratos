@@ -3,9 +3,13 @@ package br.com.autodoc.api.adapters.out.persistence.service;
 import br.com.autodoc.api.adapters.out.persistence.entity.UsuarioEntity;
 import br.com.autodoc.api.adapters.out.persistence.mapper.UsuarioEntityMapper;
 import br.com.autodoc.api.adapters.out.persistence.repository.UsuarioJpaRepository;
+import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.Usuario;
 import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -38,5 +42,16 @@ public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
     @Override
     public boolean existeEmail(String email) {
         return usuarioJpaRepository.existsByEmail(email);
+    }
+
+    @Override
+    public Pagina<Usuario> listar(Long tenantId, int pagina, int tamanho) {
+        Page<UsuarioEntity> page = usuarioJpaRepository.findAllByTenantId(
+                tenantId,
+                PageRequest.of(pagina, tamanho, Sort.by("nome")));
+
+        return new Pagina<>(
+                page.map(usuarioEntityMapper::toDomain).getContent(), pagina, tamanho, page.getTotalElements()
+        );
     }
 }

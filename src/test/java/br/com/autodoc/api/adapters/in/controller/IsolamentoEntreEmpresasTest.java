@@ -102,6 +102,47 @@ class IsolamentoEntreEmpresasTest extends TesteIntegracaoBase {
                 .andExpect(jsonPath("$.total").value(0));
     }
 
+    @Test
+    void adminSoListaOsUsuariosDaEmpresaDeleEmOrdemDeNomeESemASenha() throws Exception {
+        TenantDTO empresaA = tenantService.cadastrar(novoTenant("Empresa A", "11222333000181"));
+        TenantDTO empresaB = tenantService.cadastrar(novoTenant("Empresa B", "11444777000161"));
+        usuarioService.cadastrar(novoUsuario("Zeca", "zeca@empresa-a.com", Perfil.ADMIN), empresaA.getId());
+        usuarioService.cadastrar(novoUsuario("Ana", "ana@empresa-a.com", Perfil.OPERADOR), empresaA.getId());
+        usuarioService.cadastrar(novoUsuario("Bruno", "bruno@empresa-b.com", Perfil.OPERADOR), empresaB.getId());
+
+        mockMvc.perform(get("/usuarios").header("Authorization", "Bearer " + tokenDe("zeca@empresa-a.com", "Senha@123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))                    // o Bruno, da empresa B, não aparece
+                .andExpect(jsonPath("$.itens[0].nome").value("Ana"))
+                .andExpect(jsonPath("$.itens[1].nome").value("Zeca"))
+                .andExpect(jsonPath("$.itens[0].perfil").value("OPERADOR"))
+                .andExpect(jsonPath("$.itens[0].senha").doesNotExist());
+    }
+
+    @Test
+    void aListaDeUsuariosRespeitaAPagina() throws Exception {
+        TenantDTO empresaA = tenantService.cadastrar(novoTenant("Empresa A", "11222333000181"));
+        usuarioService.cadastrar(novoUsuario("Zeca", "zeca@empresa-a.com", Perfil.ADMIN), empresaA.getId());
+        usuarioService.cadastrar(novoUsuario("Ana", "ana@empresa-a.com", Perfil.OPERADOR), empresaA.getId());
+
+        // páginas de 1 em 1: a segunda página traz só o segundo da ordem
+        mockMvc.perform(get("/usuarios").param("pagina", "1").param("tamanho", "1")
+                        .header("Authorization", "Bearer " + tokenDe("zeca@empresa-a.com", "Senha@123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens.length()").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Zeca"))
+                .andExpect(jsonPath("$.total").value(2));
+    }
+
+    @Test
+    void operadorNaoListaOsUsuarios() throws Exception {
+        TenantDTO empresaA = tenantService.cadastrar(novoTenant("Empresa A", "11222333000181"));
+        usuarioService.cadastrar(novoUsuario("Ana", "ana@empresa-a.com", Perfil.OPERADOR), empresaA.getId());
+
+        mockMvc.perform(get("/usuarios").header("Authorization", "Bearer " + tokenDe("ana@empresa-a.com", "Senha@123")))
+                .andExpect(status().isForbidden());
+    }
+
     // ---------- helpers ----------
 
     private String tokenDe(String email, String senha) {
@@ -122,6 +163,13 @@ class IsolamentoEntreEmpresasTest extends TesteIntegracaoBase {
         u.setEmail(email);
         u.setSenha(senha);
         u.setPerfil(Perfil.OPERADOR);
+        return u;
+    }
+
+    private UsuarioDTO novoUsuario(String nome, String email, Perfil perfil) {
+        UsuarioDTO u = novoUsuario(email, "Senha@123");
+        u.setNome(nome);
+        u.setPerfil(perfil);
         return u;
     }
 
