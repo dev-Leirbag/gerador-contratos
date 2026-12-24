@@ -20,6 +20,7 @@ API REST **multiempresa** que lê o RG ou a CNH do cliente com OCR, cadastra o c
 - [Como rodar](#-como-rodar)
 - [Como usar: do documento ao PDF](#-como-usar-do-documento-ao-pdf)
 - [Com AWS ou de graça](#️-com-aws-ou-de-graça)
+- [Imagem Docker e produção](#-imagem-docker-e-produção)
 - [Testes](#-testes)
 - [Banco de dados e migrations](#-banco-de-dados-e-migrations)
 - [CI](#️-ci)
@@ -372,6 +373,24 @@ Sem AWS, as variáveis `AWS_*` e `S3_BUCKET` não são usadas. Dá para misturar
 **Tesseract:** instale pelo instalador do projeto UB-Mannheim e marque o idioma **Portuguese**. Se instalou fora de `C:/Program Files/Tesseract-OCR`, informe a pasta `tessdata` em `TESSERACT_TESSDATA`. A leitura é menos precisa que a do Textract, então todos os campos voltam com `"revisar": true`.
 
 **Disco local:** o link de download vira `/arquivos?chave=...`, um endpoint da própria API que exige o token e só entrega os arquivos da sua empresa. Para usar outra pasta, informe `STORAGE_LOCAL_PASTA`.
+
+## 🐳 Imagem Docker e produção
+
+A imagem tem só o JRE e o `.jar`, roda com um usuário que não é o root e usa o profile `prod` (sem o Swagger e sem o SQL no log). Para gerar e rodar na sua máquina, com o banco do Docker Compose:
+
+```powershell
+docker build -t gerador-contratos-api .
+docker run --rm --name gerador-contratos-api -p 8082:8082 --env-file .env -e SPRING_PROFILES_ACTIVE=prod `
+  -e DATABASE_URL=jdbc:postgresql://host.docker.internal:5431/GeradorContrato gerador-contratos-api
+curl.exe http://localhost:8082/actuator/health      # {"status":"UP"}
+```
+
+- **O `.env` nunca entra na imagem.** Em produção, os segredos são variáveis de ambiente do servidor.
+- **A saúde:** o `GET /actuator/health` responde sem token. É o único endpoint do Actuator que existe. Ele fica `DOWN` se o banco cair.
+- **Para parar**, dê tempo de as requisições em andamento terminarem: `docker stop -t 30 gerador-contratos-api`. A API espera até 20 segundos, e o padrão do Docker é matar o container em 10.
+- **Atrás de um proxy**, a API usa o `X-Forwarded-Proto` e o `X-Forwarded-For`. Deixe a porta 8082 acessível só para o proxy, senão qualquer um inventa esses headers.
+- **Com `STORAGE_PROVIDER=local`**, os PDFs somem junto com o container. Para guardar, acrescente `-v contratos-pdf:/app/arquivos`.
+- **O `OCR_PROVIDER=tesseract` não funciona na imagem**, porque ela não tem o Tesseract instalado. Em produção, use o `aws`.
 
 ## 🧪 Testes
 

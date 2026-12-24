@@ -1,0 +1,7 @@
+# O .env NUNCA entra na imagem: os segredos são passados pelo servidor, como variáveis de ambiente
+.env
+target
+.git
+.idea
+arquivos
+http
