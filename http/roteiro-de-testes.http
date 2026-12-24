@@ -263,6 +263,18 @@ Content-Type: application/json
 %}
 
 
+### 2.6b O admin da empresa nova tentando criar um SUPER_ADMIN: 422
+POST {{host}}/usuarios
+Authorization: Bearer {{tokenEmpresaNova}}
+Content-Type: application/json
+
+{ "nome": "Não pode", "email": "super{{emailAdminNovo}}", "senha": "Senha@123", "perfil": "SUPER_ADMIN" }
+
+> {%
+    client.test("ninguém cria um SUPER_ADMIN pelo cadastro (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+
 ### 2.7 Listar os usuários da empresa, sem a senha: 200
 GET {{host}}/usuarios?pagina=0&tamanho=100
 Authorization: Bearer {{token}}
