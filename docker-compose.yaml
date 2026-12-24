@@ -11,5 +11,20 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  # A fila da geração do PDF. O painel fica em http://localhost:15672
+  fila:
+    image: rabbitmq:4-management-alpine
+    container_name: GeradorContratoFila
+    hostname: fila        # fixo: o RabbitMQ guarda os dados numa pasta com o nome da máquina
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
 volumes:
   postgres_data:
+  rabbitmq_data:
