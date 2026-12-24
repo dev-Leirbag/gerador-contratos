@@ -141,6 +141,20 @@ Content-Type: application/json
     client.global.set("tokenEmpresaNova", response.body.token);
 %}
 
+### 1.4b Quem está logado: o usuário e a empresa, sem a senha
+GET {{host}}/auth/me
+Authorization: Bearer {{tokenEmpresaNova}}
+
+> {%
+    client.test("devolve o usuário e a empresa", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.email === client.global.get("emailAdminNovo"), "e-mail: " + response.body.email);
+        client.assert(response.body.perfil === "ADMIN", "perfil: " + response.body.perfil);
+        client.assert(!!response.body.empresa.nomeFantasia, "veio sem a empresa");
+        client.assert(response.body.senha === undefined, "a senha voltou na resposta");
+    });
+%}
+
 ### 1.5 E só enxerga a empresa dele: nenhum cliente das outras
 GET {{host}}/clientes
 Authorization: Bearer {{tokenEmpresaNova}}

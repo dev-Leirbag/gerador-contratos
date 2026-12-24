@@ -2,10 +2,12 @@ package br.com.autodoc.api.application.service;
 
 import br.com.autodoc.api.adapters.in.web.dto.LoginDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TokenDTO;
+import br.com.autodoc.api.adapters.in.web.dto.UsuarioLogadoDTO;
 import br.com.autodoc.api.application.domain.Perfil;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
 import br.com.autodoc.api.application.domain.exceptions.CredenciaisInvalidasException;
+import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
 import br.com.autodoc.api.application.ports.out.GeradorTokenPort;
@@ -75,6 +77,37 @@ class AutenticacaoServiceImplTest {
                 () -> service.autenticar(new LoginDTO("ana@teste.com", "Senha@123")));
 
         verifyNoInteractions(geradorTokenPort);
+    }
+
+    @Test
+    void usuarioLogadoDevolveONomeEAEmpresa() {
+        when(usuarioRepositoryPort.buscarPorId(15L)).thenReturn(Optional.of(usuario()));
+        when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenant(true)));
+
+        UsuarioLogadoDTO resultado = service.usuarioLogado(15L, 1L);
+
+        assertEquals("Ana", resultado.nome());
+        assertEquals("ana@teste.com", resultado.email());
+        assertEquals(Perfil.OPERADOR, resultado.perfil());
+        assertEquals(1L, resultado.empresa().id());
+        assertEquals("Empresa Teste", resultado.empresa().nomeFantasia());
+    }
+
+    @Test
+    void usuarioDeOutraEmpresaNaoEEncontrado() {
+        // o usuário 15 é da empresa 1, mas o token diz empresa 2
+        when(usuarioRepositoryPort.buscarPorId(15L)).thenReturn(Optional.of(usuario()));
+
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.usuarioLogado(15L, 2L));
+
+        verifyNoInteractions(tenantRepositoryPort);
+    }
+
+    @Test
+    void usuarioQueNaoExisteMaisNaoEEncontrado() {
+        when(usuarioRepositoryPort.buscarPorId(15L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.usuarioLogado(15L, 1L));
     }
 
     // ---------- helpers ----------

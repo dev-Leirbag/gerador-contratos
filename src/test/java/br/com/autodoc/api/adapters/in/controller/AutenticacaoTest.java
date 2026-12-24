@@ -111,6 +111,27 @@ class AutenticacaoTest extends TesteIntegracaoBase {
                 .andExpect(jsonPath("$.email").value("novo@teste.com"));
     }
 
+    @Test
+    void meDevolveOUsuarioDoTokenEAEmpresaSemASenha() throws Exception {
+        Long empresaId = criarUsuario("ana@teste.com", "Senha@123", Perfil.ADMIN);
+        String token = login("ana@teste.com", "Senha@123");
+
+        mockMvc.perform(get("/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Usuário de teste"))
+                .andExpect(jsonPath("$.email").value("ana@teste.com"))
+                .andExpect(jsonPath("$.perfil").value("ADMIN"))
+                .andExpect(jsonPath("$.empresa.id").value(empresaId))
+                .andExpect(jsonPath("$.empresa.nomeFantasia").value("Empresa Teste"))
+                .andExpect(jsonPath("$.senha").doesNotExist());
+    }
+
+    @Test
+    void meSemTokenDevolve401() throws Exception {
+        mockMvc.perform(get("/auth/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
     // ---------- helpers ----------
 
     // Cria uma empresa e um usuário nela. Devolve o id da empresa.
