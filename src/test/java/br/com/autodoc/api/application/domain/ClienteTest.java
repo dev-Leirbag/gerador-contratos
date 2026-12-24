@@ -59,6 +59,15 @@ class ClienteTest {
     }
 
     @Test
+    void documentoSemValidadeEhValido(){
+        cliente.setDataValidade(null);      // o RG não tem data de validade
+
+        boolean documentoValido = cliente.isDocumentoValido(hoje);
+
+        assertTrue(documentoValido);
+    }
+
+    @Test
     void cpfEhGuardadoSoComNumero(){
         cliente.setCpf("123.456.789-09");
 

@@ -55,6 +55,20 @@ class GerarContratoFluxoTest extends TesteIntegracaoBase {
     }
 
     @Test
+    void clienteComRgSemValidadeEhCadastradoEGeraOContrato() {
+        Long empresaId = tenantService.cadastrar(novaEmpresa()).getId();
+        ClienteDTO clienteComRg = clienteNascidoHa(30);
+        clienteComRg.setDataValidade(null);
+        ClienteDTO cliente = clienteService.cadastrar(clienteComRg, empresaId);
+        ContratoDTO contrato = contratoService.criar(novoContrato(cliente.getId()), empresaId);
+
+        ContratoDTO gerado = geracaoContratoService.gerar(contrato.getId(), empresaId);
+
+        assertNull(clienteService.buscarPorId(cliente.getId(), empresaId).getDataValidade());
+        assertEquals(StatusContrato.GERADO, gerado.getStatus());
+    }
+
+    @Test
     void clienteQueVirouMenorNaoGeraContratoEEleContinuaPendente() {
         Long empresaId = tenantService.cadastrar(novaEmpresa()).getId();
         ClienteDTO cliente = clienteService.cadastrar(clienteNascidoHa(30), empresaId);
