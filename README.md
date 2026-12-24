@@ -67,6 +67,7 @@ Cada **empresa** (tenant) só enxerga os próprios clientes, contratos e arquivo
   - recusa o arquivo errado (vazio, maior que 5 MB, ou que não seja JPG, PNG ou PDF) **antes** de chamar o OCR;
   - tem limite de 50 leituras por empresa por dia, para ninguém gastar todos os créditos.
 - **Contratos:** criar, listar (com filtro por status e paginação), gerar o PDF, baixar, assinar e cancelar.
+- **Assinatura com prova:** a empresa envia o PDF assinado e digitalizado. A API guarda o arquivo junto com o original e registra quem enviou, quando e o *hash* (SHA-256) dos dois, a "impressão digital" que mostra se um arquivo foi trocado depois.
 - **Geração do PDF** com JasperReports. Se der erro, o contrato fica em `ERRO`, com o motivo, e dá para tentar de novo.
 - **Dois jeitos de rodar:** com a AWS (Textract e S3) ou **de graça** (Tesseract e disco local), trocando só a configuração.
 - **Swagger** separado por abas. Depois do login, o token vale sozinho para todas as abas.
@@ -181,8 +182,8 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | Contrato | `GET` | `/contratos/{id}` | Busca um contrato |
 | Contrato | `GET` | `/contratos/tipos` | Lista os tipos de contrato que têm modelo |
 | Contrato | `POST` | `/contratos/{id}/gerar` | Gera o PDF |
-| Contrato | `GET` | `/contratos/{id}/download` | Devolve o link de download e quando ele expira |
-| Contrato | `POST` | `/contratos/{id}/assinar` | Marca como assinado |
+| Contrato | `GET` | `/contratos/{id}/download` | Devolve o link de download e quando ele expira. Com `?versao=assinado`, o do PDF assinado |
+| Contrato | `POST` | `/contratos/{id}/assinar` | Recebe o PDF assinado (multipart: `arquivo`, até 10 MB) e registra quem e quando |
 | Contrato | `POST` | `/contratos/{id}/cancelar` | Cancela |
 | Arquivo | `GET` | `/arquivos?chave=...` | Baixa o PDF guardado no disco local |
 
@@ -209,7 +210,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | `tb_tenant` | A empresa: nome fantasia, CNPJ e se está ativa |
 | `tb_usuario` | Quem acessa o sistema: nome, e-mail, senha (BCrypt) e perfil |
 | `tb_cliente` | Os dados do documento: nome, CPF, RG, órgão emissor, datas, nome da mãe e naturalidade. A data de validade é opcional, porque o RG não tem |
-| `tb_contrato` | O contrato: tipo, status, chave do PDF e o motivo do erro, se houver |
+| `tb_contrato` | O contrato: tipo, status, chave do PDF e o motivo do erro, se houver. Na assinatura: a chave do PDF assinado, quem, quando e o hash dos dois arquivos |
 
 Todas as tabelas têm `tenant_id`, `criado_em` e `atualizado_em`. O CPF é único **por empresa**: o mesmo CPF pode ser cliente de empresas diferentes.
 
@@ -222,7 +223,7 @@ stateDiagram-v2
     ERRO --> GERANDO: gerar de novo
     GERANDO --> GERADO: PDF guardado
     GERANDO --> ERRO: falha no PDF ou no armazenamento
-    GERADO --> ASSINADO: assinar
+    GERADO --> ASSINADO: enviar o PDF assinado
     PENDENTE --> CANCELADO: cancelar
     GERADO --> CANCELADO: cancelar
     ERRO --> CANCELADO: cancelar
@@ -354,6 +355,8 @@ POST /contratos
 ```json
 { "url": "https://...", "expiraEm": "2026-09-29T15:10:00" }
 ```
+
+**6. Assinar:** `POST /contratos/1/assinar` (multipart) com o PDF assinado e digitalizado no campo `arquivo`. A resposta traz `assinadoPor` e `assinadoEm`. Para baixar esse arquivo: `GET /contratos/1/download?versao=assinado`. Sem o parâmetro, vem o original.
 
 **Os modelos de contrato** ficam em [`src/main/resources/templates/contratos`](src/main/resources/templates/contratos), um `.jrxml` por tipo. O tipo `PRESTACAO_SERVICO` usa o `prestacao_servico.jrxml`. Para mudar o layout, abra o arquivo no **Jaspersoft Studio**. Para criar um tipo novo, crie um `.jrxml` com o nome do tipo em minúsculas: ele já aparece no `GET /contratos/tipos`.
 

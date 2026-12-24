@@ -494,6 +494,14 @@ Authorization: Bearer {{token}}
 ### 4.5 Assinar antes de gerar: 422
 POST {{host}}/contratos/{{contratoId}}/assinar
 Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="arquivo"; filename="assinado.pdf"
+Content-Type: application/pdf
+
+%PDF-1.4 contrato assinado (de mentira, so para o teste)
+--Limite--
 
 > {%
     client.test("não assina contrato PENDENTE (422)", () => client.assert(response.status === 422, "veio " + response.status));
@@ -557,14 +565,74 @@ GET {{linkPdf}}
     });
 %}
 
-### 4.10 Assinar: 200 ASSINADO
+### 4.9c A versão assinada antes de assinar: 422
+GET {{host}}/contratos/{{contratoId}}/download?versao=assinado
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("ainda não tem PDF assinado (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.9d Assinar com um arquivo que não é PDF: 422
 POST {{host}}/contratos/{{contratoId}}/assinar
 Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="arquivo"; filename="assinado.pdf"
+Content-Type: application/pdf
+
+isto é um texto com nome de PDF
+--Limite--
+
+> {%
+    client.test("só aceita PDF (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.10 Assinar com o PDF assinado: 200 ASSINADO, com quem e quando
+POST {{host}}/contratos/{{contratoId}}/assinar
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="arquivo"; filename="assinado.pdf"
+Content-Type: application/pdf
+
+%PDF-1.4 contrato assinado (de mentira, so para o teste)
+--Limite--
 
 > {%
     client.test("assina", () => {
         client.assert(response.status === 200, "veio " + response.status);
         client.assert(response.body.status === "ASSINADO", "status: " + response.body.status);
+        client.assert(response.body.assinadoPor && response.body.assinadoEm, "sem quem ou quando");
+    });
+%}
+
+### 4.10b Assinar de novo: 422 (o PDF assinado não pode ser trocado)
+POST {{host}}/contratos/{{contratoId}}/assinar
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="arquivo"; filename="assinado.pdf"
+Content-Type: application/pdf
+
+%PDF-1.4 contrato assinado (de mentira, so para o teste)
+--Limite--
+
+> {%
+    client.test("não assina duas vezes (422)", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
+### 4.10c Link da versão assinada: 200
+GET {{host}}/contratos/{{contratoId}}/download?versao=assinado
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("devolve o link do PDF assinado", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(decodeURIComponent(response.body.url).includes("-assinado.pdf"), "não é o assinado");
     });
 %}
 
