@@ -1,8 +1,10 @@
 package br.com.autodoc.api.adapters.in.web;
 
+import br.com.autodoc.api.adapters.in.web.dto.DadosExtraidosDTO;
 import br.com.autodoc.api.application.domain.exceptions.CredenciaisInvalidasException;
 import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
+import br.com.autodoc.api.application.domain.exceptions.RevisaoNecessariaException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
@@ -71,6 +73,15 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RegraNegocioException.class)
     ProblemDetail regraDeNegocio(RegraNegocioException ex) {
         return problema(UNPROCESSABLE_ENTITY, "Regra de negócio", ex.getMessage());
+    }
+
+    // 422 com os dados lidos: o front abre o formulário de conferência sem precisar ler o documento de novo
+    @ExceptionHandler(RevisaoNecessariaException.class)
+    ProblemDetail revisaoNecessaria(RevisaoNecessariaException ex) {
+        ProblemDetail problema = problema(UNPROCESSABLE_ENTITY, "Revisão necessária", ex.getMessage());
+        problema.setProperty("camposParaRevisar", ex.getCamposParaRevisar());
+        problema.setProperty("dadosLidos", DadosExtraidosDTO.de(ex.getDadosLidos()));
+        return problema;
     }
 
     @ExceptionHandler(Exception.class)

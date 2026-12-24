@@ -71,8 +71,10 @@ public class ServicesConfig {
 
     // O limite é criado junto com o service: ele guarda a contagem de leituras do dia
     @Bean
-    DocumentoService documentoService(ExtracaoDocumentoPort extracaoDocumentoPort, Clock clock){
-        return new DocumentoServiceImpl(extracaoDocumentoPort, new LimiteDeExtracoes(clock));
+    DocumentoService documentoService(ExtracaoDocumentoPort extracaoDocumentoPort, Clock clock, ClienteRepositoryPort clienteRepositoryPort,
+                                      TenantRepositoryPort tenantRepositoryPort, ClienteDTOMapper clienteDTOMapper){
+        return new DocumentoServiceImpl(extracaoDocumentoPort, new LimiteDeExtracoes(clock),
+                clienteRepositoryPort, tenantRepositoryPort, clienteDTOMapper);
     }
 
     @Bean

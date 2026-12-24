@@ -2,6 +2,7 @@ package br.com.autodoc.api.adapters.in.web;
 
 import br.com.autodoc.api.adapters.in.controller.ClienteController;
 import br.com.autodoc.api.adapters.in.service.ClienteService;
+import br.com.autodoc.api.adapters.in.service.DocumentoService;
 import br.com.autodoc.api.application.domain.exceptions.CredenciaisInvalidasException;
 import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
@@ -37,6 +38,9 @@ class TratadorDeErrosTest {
 
     @MockitoBean
     ClienteService clienteService;
+
+    @MockitoBean
+    DocumentoService documentoService;
 
     @MockitoBean
     TenantAtualPort tenantAtualPort;

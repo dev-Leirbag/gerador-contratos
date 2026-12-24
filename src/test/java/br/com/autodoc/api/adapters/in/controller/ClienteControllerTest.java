@@ -1,6 +1,7 @@
 package br.com.autodoc.api.adapters.in.controller;
 
 import br.com.autodoc.api.adapters.in.service.ClienteService;
+import br.com.autodoc.api.adapters.in.service.DocumentoService;
 import br.com.autodoc.api.adapters.in.web.dto.ClienteDTO;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
@@ -32,6 +33,9 @@ class ClienteControllerTest {
     // O service é um mock: aqui só testamos o controller (JSON, validação e status HTTP)
     @MockitoBean
     ClienteService clienteService;
+
+    @MockitoBean
+    DocumentoService documentoService;
 
     @MockitoBean
     TenantAtualPort tenantAtualPort;
