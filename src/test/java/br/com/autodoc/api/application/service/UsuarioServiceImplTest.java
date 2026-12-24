@@ -2,6 +2,7 @@ package br.com.autodoc.api.application.service;
 
 import br.com.autodoc.api.adapters.in.web.dto.UsuarioDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
+import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.Perfil;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,6 +76,21 @@ class UsuarioServiceImplTest {
         assertThrows(RegraNegocioException.class, () -> service.cadastrar(dto("ana@teste.com"), 1L));
 
         verify(usuarioRepositoryPort, never()).salvar(any());
+    }
+
+    @Test
+    void listaOsUsuariosDaEmpresaSemASenha() {
+        Usuario ana = new Usuario(15L, "Ana", "ana@teste.com", "hash-da-senha", Perfil.OPERADOR, 1L);
+        when(usuarioRepositoryPort.listar(1L, 0, 10)).thenReturn(new Pagina<>(List.of(ana), 0, 10, 1L));
+
+        Pagina<UsuarioDTO> resultado = service.listar(1L, 0, 10);
+
+        assertEquals("Ana", resultado.itens().get(0).getNome());
+        assertEquals("ana@teste.com", resultado.itens().get(0).getEmail());
+        assertNull(resultado.itens().get(0).getSenha());
+        assertEquals(0, resultado.pagina());
+        assertEquals(10, resultado.tamanho());
+        assertEquals(1L, resultado.total());
     }
 
     // ---------- helpers ----------

@@ -3,6 +3,7 @@ package br.com.autodoc.api.application.service;
 import br.com.autodoc.api.adapters.in.service.UsuarioService;
 import br.com.autodoc.api.adapters.in.web.dto.UsuarioDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
+import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
@@ -40,6 +41,22 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuarioSalvo = usuarioRepositoryPort.salvar(usuarioDomain);
 
         return usuarioDTOMapper.toDto(usuarioSalvo);
+    }
+
+    @Override
+    public Pagina<UsuarioDTO> listar(Long tenantId, Integer pagina, Integer tamanho) {
+        Pagina<Usuario> resultado = usuarioRepositoryPort.listar(tenantId, pagina, tamanho);
+
+        return new Pagina<>(
+                resultado
+                        .itens()
+                        .stream()
+                        .map(usuarioDTOMapper::toDto)
+                        .toList(),
+                resultado.pagina(),
+                resultado.tamanho(),
+                resultado.total()
+        );
     }
 
     private void validaEmpresaAtiva(Long tenantId) {
