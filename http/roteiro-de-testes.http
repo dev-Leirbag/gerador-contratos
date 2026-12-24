@@ -351,6 +351,17 @@ Content-Type: application/json
 
 ### ---------- 4. CONTRATO ----------
 
+### 4.0 Os tipos de contrato disponíveis: 200
+GET {{host}}/contratos/tipos
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("lista os tipos que têm modelo", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.includes("PRESTACAO_SERVICO"), "tipos: " + response.body);
+    });
+%}
+
 ### 4.1 Contrato para o menor: 422
 POST {{host}}/contratos
 Authorization: Bearer {{token}}
@@ -384,6 +395,7 @@ Content-Type: application/json
     client.test("cria o contrato PENDENTE", () => {
         client.assert(response.status === 201, "veio " + response.status);
         client.assert(response.body.status === "PENDENTE", "status: " + response.body.status);
+        client.assert(response.body.clienteNome === "Maria do Roteiro", "cliente: " + response.body.clienteNome);
     });
     client.global.set("contratoId", response.body.id);
 %}
@@ -538,6 +550,7 @@ Authorization: Bearer {{token}}
     client.test("o filtro por status funciona", () => {
         client.assert(response.status === 200, "veio " + response.status);
         client.assert(response.body.itens.every(c => c.status === "ASSINADO"), "veio outro status");
+        client.assert(response.body.itens.every(c => !!c.clienteNome), "contrato sem o nome do cliente");
         client.assert(response.body.itens.some(c => c.id === client.global.get("contratoId")), "o contrato da rodada não veio");
     });
 %}
