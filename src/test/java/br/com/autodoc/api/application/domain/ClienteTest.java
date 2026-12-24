@@ -97,5 +97,19 @@ class ClienteTest {
         assertEquals("O documento do cliente está vencido", exception.getMessage());
     }
 
+    @Test
+    void semConferirONomeDaMaeNaoTemContrato(){
+        cliente.setDataNascimento(LocalDate.of(1990, 5, 21));
+        cliente.setNomeMaeConferido(false);
 
+        RegraNegocioException exception = assertThrows(
+                RegraNegocioException.class, () -> cliente.validarParaContrato(hoje)
+        );
+        assertEquals("Confira o nome da mãe do cliente antes de gerar o contrato", exception.getMessage());
+
+        cliente.conferirNomeMae("Ana da Silva");
+
+        assertEquals("Ana da Silva", cliente.getNomeMae());
+        assertDoesNotThrow(() -> cliente.validarParaContrato(hoje));
+    }
 }

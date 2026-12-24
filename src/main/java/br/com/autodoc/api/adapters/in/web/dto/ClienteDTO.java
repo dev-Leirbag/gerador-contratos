@@ -45,6 +45,9 @@ public class ClienteDTO {
     @ToString.Exclude   // LGPD: não aparece em logs
     private String nomeMae;
 
+    // Preenchido pelo sistema (o toDomain ignora): false = cadastrado pelo documento e ainda sem conferência
+    private Boolean nomeMaeConferido;
+
     @NotBlank(message = "A naturalidade é obrigatória")
     private String naturalidade;
 }

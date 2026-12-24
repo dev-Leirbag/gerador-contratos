@@ -21,6 +21,8 @@ public class Cliente {
     private String nomeMae;
     private String naturalidade;
     private Long tenantId;
+    // Só é false no cadastro automático pelo documento, até alguém conferir
+    private boolean nomeMaeConferido = true;
 
     public Cliente() {
     }
@@ -127,7 +129,21 @@ public class Cliente {
         this.tenantId = tenantId;
     }
 
+    public boolean isNomeMaeConferido() {
+        return nomeMaeConferido;
+    }
+
+    public void setNomeMaeConferido(boolean nomeMaeConferido) {
+        this.nomeMaeConferido = nomeMaeConferido;
+    }
+
     // Metodos
+
+    // Recebe o nome certo: o mesmo que foi lido ou o corrigido
+    public void conferirNomeMae(String nomeConferido) {
+        nomeMae = nomeConferido;
+        nomeMaeConferido = true;
+    }
 
     public int idade (Clock clock) {
         return Period.between(dataNascimento, LocalDate.now((clock))).getYears();
@@ -145,5 +161,6 @@ public class Cliente {
     public void validarParaContrato(Clock clock){
         if (!isMaiorDeIdade((clock))) throw new RegraNegocioException("O cliente precisa ser maior de idade");
         if (!isDocumentoValido(clock)) throw new RegraNegocioException("O documento do cliente está vencido");
+        if (!nomeMaeConferido) throw new RegraNegocioException("Confira o nome da mãe do cliente antes de gerar o contrato");
     }
 }

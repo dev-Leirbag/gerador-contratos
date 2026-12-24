@@ -13,5 +13,6 @@ public interface ClienteDTOMapper {
     ClienteDTO toDto(Cliente cliente);
 
     @Mapping(target = "tenantId", ignore = true) //O tentant vem do token
+    @Mapping(target = "nomeMaeConferido", ignore = true) //Quem muda é só a conferência
     Cliente toDomain(ClienteDTO clienteDTO);
 }
