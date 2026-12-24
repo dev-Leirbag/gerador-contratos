@@ -12,6 +12,6 @@ public interface ContratoService {
     ContratoDTO buscarPorId(Long id, Long tenantId);
     Pagina<ContratoDTO> listar(Long tenantId, StatusContrato statusContrato, Integer pagina, Integer tamanho);
     ContratoDTO cancelar(Long id, Long tenantId);
-    ContratoDTO assinar(Long id, Long tenantId);
+    ContratoDTO assinar(Long id, byte[] pdfAssinado, Long usuarioId, Long tenantId);
     List<String> tiposDisponiveis();
 }

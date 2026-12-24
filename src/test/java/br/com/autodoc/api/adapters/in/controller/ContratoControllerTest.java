@@ -6,13 +6,19 @@ import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
 import br.com.autodoc.api.adapters.in.web.dto.LinkDownloadDTO;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.StatusContrato;
+import br.com.autodoc.api.application.domain.VersaoPdf;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -149,11 +155,28 @@ class ContratoControllerTest {
 
     @Test
     void assinaContrato() throws Exception {
-        when(contratoService.assinar(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.ASSINADO));
+        byte[] pdf = "%PDF-1.7 assinado".getBytes();
+        ContratoDTO assinado = contratoDTO(10L, StatusContrato.ASSINADO);
+        assinado.setAssinadoPor("Ana");
+        assinado.setAssinadoEm(LocalDateTime.of(2026, 9, 29, 14, 30));
+        when(contratoService.assinar(10L, pdf, 5L, 1L)).thenReturn(assinado);
+        entrarComoUsuario(5L);
 
-        mockMvc.perform(post("/contratos/10/assinar"))
+        mockMvc.perform(multipart("/contratos/10/assinar").file(new MockMultipartFile("arquivo", pdf)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ASSINADO"));
+                .andExpect(jsonPath("$.status").value("ASSINADO"))
+                .andExpect(jsonPath("$.assinadoPor").value("Ana"))
+                .andExpect(jsonPath("$.assinadoEm").value("2026-09-29T14:30:00"));
+    }
+
+    @Test
+    void assinarSemOArquivoDevolve400() throws Exception {
+        entrarComoUsuario(5L);
+
+        mockMvc.perform(multipart("/contratos/10/assinar"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(contratoService);
     }
 
     @Test
@@ -179,7 +202,7 @@ class ContratoControllerTest {
 
     @Test
     void downloadDevolveOLinkTemporario() throws Exception {
-        when(geracaoContratoService.baixar(10L, 1L))
+        when(geracaoContratoService.baixar(10L, VersaoPdf.ORIGINAL, 1L))
                 .thenReturn(new LinkDownloadDTO("https://link-temporario", LocalDateTime.of(2026, 9, 29, 15, 10)));
 
         mockMvc.perform(get("/contratos/10/download"))
@@ -190,14 +213,41 @@ class ContratoControllerTest {
 
     @Test
     void downloadDeContratoAindaNaoGeradoDevolve422() throws Exception {
-        when(geracaoContratoService.baixar(10L, 1L))
+        when(geracaoContratoService.baixar(10L, VersaoPdf.ORIGINAL, 1L))
                 .thenThrow(new RegraNegocioException("O PDF deste contrato ainda não está disponível"));
 
         mockMvc.perform(get("/contratos/10/download"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
-    // ---------- helper ----------
+    @Test
+    void downloadDaVersaoAssinada() throws Exception {
+        when(geracaoContratoService.baixar(10L, VersaoPdf.ASSINADO, 1L))
+                .thenReturn(new LinkDownloadDTO("https://assinado", LocalDateTime.of(2026, 9, 29, 15, 10)));
+
+        mockMvc.perform(get("/contratos/10/download?versao=assinado"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value("https://assinado"));
+    }
+
+    @Test
+    void versaoQueNaoExisteDevolve400() throws Exception {
+        mockMvc.perform(get("/contratos/10/download?versao=xpto"))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ---------- helpers ----------
+
+    // Os filtros de segurança estão desligados neste teste: o token é colocado direto no contexto
+    private void entrarComoUsuario(Long usuarioId) {
+        Jwt token = Jwt.withTokenValue("token").header("alg", "none").subject(usuarioId.toString()).build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(token));
+    }
+
+    @AfterEach
+    void sair() {
+        SecurityContextHolder.clearContext();
+    }
 
     private ContratoDTO contratoDTO(Long id, StatusContrato status) {
         ContratoDTO dto = new ContratoDTO();

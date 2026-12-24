@@ -57,4 +57,19 @@ class ValidadorDeArquivoTest {
     void arquivoComMenosDe4BytesERecusadoSemErroDeIndice() {
         assertThrows(RegraNegocioException.class, () -> ValidadorDeArquivo.validar(new byte[]{1}));
     }
+
+    // ---------- o PDF assinado ----------
+
+    @Test
+    void pdfAssinadoDeAte10MbPassa() {
+        assertDoesNotThrow(() -> ValidadorDeArquivo.validarPdfAssinado(Arrays.copyOf(pdf, 10 * 1024 * 1024)));
+    }
+
+    @Test
+    void pdfAssinadoMaiorQue10MbVazioOuDeOutroFormatoERecusado() {
+        assertThrows(RegraNegocioException.class,
+                () -> ValidadorDeArquivo.validarPdfAssinado(Arrays.copyOf(pdf, 10 * 1024 * 1024 + 1)));
+        assertThrows(RegraNegocioException.class, () -> ValidadorDeArquivo.validarPdfAssinado(new byte[0]));
+        assertThrows(RegraNegocioException.class, () -> ValidadorDeArquivo.validarPdfAssinado(jpeg));   // uma foto não serve
+    }
 }

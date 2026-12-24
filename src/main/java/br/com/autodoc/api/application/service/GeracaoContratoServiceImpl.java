@@ -8,6 +8,7 @@ import br.com.autodoc.api.application.domain.Cliente;
 import br.com.autodoc.api.application.domain.Contrato;
 import br.com.autodoc.api.application.domain.StatusContrato;
 import br.com.autodoc.api.application.domain.Tenant;
+import br.com.autodoc.api.application.domain.VersaoPdf;
 import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
@@ -70,7 +71,7 @@ public class GeracaoContratoServiceImpl implements GeracaoContratoService {
             byte[] pdf = geradorPdfPort.gerar(contrato, cliente, tenant);
             String chave = "tenants/%d/contratos/%d.pdf".formatted(tenantId, contrato.getId());
             armazenamentoArquivoPort.salvar(chave, pdf, "application/pdf");
-            contrato.concluirGeracao(chave);
+            contrato.concluirGeracao(chave, Hash.sha256(pdf));
         } catch (Exception e) {
             log.error("Falha ao gerar o contrato {}", contrato.getId(), e);    // só o id no log (LGPD)
             contrato.registrarErro("Não foi possível gerar o PDF. Tente novamente.");
@@ -81,13 +82,17 @@ public class GeracaoContratoServiceImpl implements GeracaoContratoService {
     }
 
     @Override
-    public LinkDownloadDTO baixar(Long contratoId, Long tenantId) {
+    public LinkDownloadDTO baixar(Long contratoId, VersaoPdf versao, Long tenantId) {
         Contrato contrato = buscarContrato(contratoId, tenantId);
 
         if (contrato.getStatus() != StatusContrato.GERADO && contrato.getStatus() != StatusContrato.ASSINADO) {
             throw new RegraNegocioException("O PDF deste contrato ainda não está disponível");
         }
-        String url = armazenamentoArquivoPort.gerarLinkTemporario(contrato.getChavePdf(), VALIDADE_DO_LINK);
+        String chave = (versao == VersaoPdf.ASSINADO) ? contrato.getChavePdfAssinado() : contrato.getChavePdf();
+        if (chave == null) {
+            throw new RegraNegocioException("Este contrato não tem um PDF assinado");
+        }
+        String url = armazenamentoArquivoPort.gerarLinkTemporario(chave, VALIDADE_DO_LINK);
         return new LinkDownloadDTO(url, LocalDateTime.now(clock).plus(VALIDADE_DO_LINK));
     }
 

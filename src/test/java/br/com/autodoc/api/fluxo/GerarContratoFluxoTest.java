@@ -10,6 +10,7 @@ import br.com.autodoc.api.adapters.in.web.dto.ClienteDTO;
 import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
 import br.com.autodoc.api.application.domain.StatusContrato;
+import br.com.autodoc.api.application.domain.VersaoPdf;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +52,7 @@ class GerarContratoFluxoTest extends TesteIntegracaoBase {
 
         assertEquals(StatusContrato.GERADO, gerado.getStatus());
         assertTrue(armazenamento.contem("tenants/" + empresaId + "/contratos/" + contrato.getId() + ".pdf"));
-        assertNotNull(geracaoContratoService.baixar(contrato.getId(), empresaId).url());
+        assertNotNull(geracaoContratoService.baixar(contrato.getId(), VersaoPdf.ORIGINAL, empresaId).url());
         assertEquals("Maria da Silva", gerado.getClienteNome());
         assertEquals("Maria da Silva",
                 contratoService.listar(empresaId, null, 0, 20).itens().get(0).getClienteNome());
@@ -92,7 +93,7 @@ class GerarContratoFluxoTest extends TesteIntegracaoBase {
         ContratoDTO contrato = contratoService.criar(novoContrato(clienteId), empresaId);
 
         assertThrows(RegraNegocioException.class,
-                () -> geracaoContratoService.baixar(contrato.getId(), empresaId));
+                () -> geracaoContratoService.baixar(contrato.getId(), VersaoPdf.ORIGINAL, empresaId));
     }
 
     // ---------- helpers: só montam objetos de teste ----------

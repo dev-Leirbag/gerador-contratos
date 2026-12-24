@@ -7,12 +7,15 @@ import br.com.autodoc.api.application.domain.Contrato;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.StatusContrato;
 import br.com.autodoc.api.application.domain.Tenant;
+import br.com.autodoc.api.application.domain.Usuario;
 import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
+import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
 import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
+import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -21,27 +24,35 @@ import org.mockito.ArgumentCaptor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class ContratoServiceImplTest {
 
+    static final byte[] PDF_ASSINADO = "%PDF-1.7 contrato assinado".getBytes();
+
     ContratoRepositoryPort contratoRepositoryPort = mock(ContratoRepositoryPort.class);
     TenantRepositoryPort tenantRepositoryPort = mock(TenantRepositoryPort.class);
     ClienteRepositoryPort clienteRepositoryPort = mock(ClienteRepositoryPort.class);
+    UsuarioRepositoryPort usuarioRepositoryPort = mock(UsuarioRepositoryPort.class);
     GeradorPdfPort geradorPdfPort = mock(GeradorPdfPort.class);
+    ArmazenamentoArquivoPort armazenamentoArquivoPort = mock(ArmazenamentoArquivoPort.class);
     // "Hoje" congelado em 29/09/2026: as datas dos clientes nos testes são relativas a esse dia
     Clock clock = Clock.fixed(Instant.parse("2026-09-29T12:00:00Z"), ZoneOffset.UTC);
     ContratoServiceImpl service = new ContratoServiceImpl(contratoRepositoryPort,
             clienteRepositoryPort,
             tenantRepositoryPort,
+            usuarioRepositoryPort,
             geradorPdfPort,
+            armazenamentoArquivoPort,
             clock,
             Mappers.getMapper(ContratoDTOMapper.class));
 
@@ -273,11 +284,58 @@ class ContratoServiceImplTest {
         when(clienteRepositoryPort.buscarPorId(1L, 1L)).thenReturn(Optional.of(clienteAtivo()));
         when(contratoRepositoryPort.salvar(any(Contrato.class))).thenAnswer(chamada -> chamada.getArgument(0));
 
-        ContratoDTO resultado = service.assinar(10L, 1L);
+        when(usuarioRepositoryPort.buscarPorIds(Set.of(5L), 1L)).thenReturn(List.of(ana()));
+
+        ContratoDTO resultado = service.assinar(10L, PDF_ASSINADO, 5L, 1L);
 
         assertEquals(StatusContrato.ASSINADO, resultado.getStatus());
         assertEquals("Maria da Silva", resultado.getClienteNome());
+        assertEquals("Ana", resultado.getAssinadoPor());                                    // o nome, e não o id
+        assertEquals(LocalDateTime.of(2026, 9, 29, 12, 0), resultado.getAssinadoEm());      // o "agora" congelado
         verify(contratoRepositoryPort).salvar(gerado);
+
+        // o arquivo guardado é o enviado, numa chave diferente da do original, e o hash é o dele
+        verify(armazenamentoArquivoPort).salvar("tenants/1/contratos/10-assinado.pdf", PDF_ASSINADO, "application/pdf");
+        assertEquals(Hash.sha256(PDF_ASSINADO), gerado.getHashPdfAssinado());
+        assertEquals("tenants/1/contratos/10.pdf", gerado.getChavePdf());
+    }
+
+    @Test
+    void naoAssinaDeNovoNemTrocaOPdfJaAssinado(){
+        when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
+        when(contratoRepositoryPort.buscarPorId(10L, 1L)).thenReturn(Optional.of(contratoAssinado(10L)));
+
+        assertThrows(RegraNegocioException.class, () -> service.assinar(10L, PDF_ASSINADO, 5L, 1L));
+
+        verifyNoInteractions(armazenamentoArquivoPort);     // a prova guardada continua intacta
+        verify(contratoRepositoryPort, never()).salvar(any());
+    }
+
+    @Test
+    void arquivoQueNaoEhPdfEhRecusadoSemGuardarNada(){
+        when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
+        when(contratoRepositoryPort.buscarPorId(10L, 1L)).thenReturn(Optional.of(contratoGerado(10L)));
+
+        RegraNegocioException exception = assertThrows(RegraNegocioException.class,
+                () -> service.assinar(10L, "um texto".getBytes(), 5L, 1L));
+
+        assertEquals("O contrato assinado precisa ser um PDF", exception.getMessage());
+        verifyNoInteractions(armazenamentoArquivoPort);
+        verify(contratoRepositoryPort, never()).salvar(any());
+    }
+
+    @Test
+    void listaComONomeDeQuemAssinouFazendoUmaConsultaSo(){
+        when(contratoRepositoryPort.listar(1L, null, 0, 10)).thenReturn(new Pagina<>(
+                List.of(contratoAssinado(10L), contratoAssinado(11L), contratoPendente(12L)), 0, 10, 3L));
+        when(usuarioRepositoryPort.buscarPorIds(Set.of(5L), 1L)).thenReturn(List.of(ana()));
+
+        List<ContratoDTO> itens = service.listar(1L, null, 0, 10).itens();
+
+        assertEquals("Ana", itens.get(0).getAssinadoPor());
+        assertEquals("Ana", itens.get(1).getAssinadoPor());
+        assertNull(itens.get(2).getAssinadoPor());          // ninguém assinou
+        verify(usuarioRepositoryPort, times(1)).buscarPorIds(any(), any());
     }
 
     @Test
@@ -285,7 +343,7 @@ class ContratoServiceImplTest {
         when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
         when(contratoRepositoryPort.buscarPorId(10L, 1L)).thenReturn(Optional.of(contratoPendente(10L)));
 
-        assertThrows(RegraNegocioException.class, () -> service.assinar(10L, 1L));
+        assertThrows(RegraNegocioException.class, () -> service.assinar(10L, PDF_ASSINADO, 5L, 1L));
 
         verify(contratoRepositoryPort, never()).salvar(any());
     }
@@ -295,7 +353,7 @@ class ContratoServiceImplTest {
         when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
         when(contratoRepositoryPort.buscarPorId(99L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(RecursoNaoEncontradoException.class, () -> service.assinar(99L, 1L));
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.assinar(99L, PDF_ASSINADO, 5L, 1L));
 
         verify(contratoRepositoryPort, never()).salvar(any());
     }
@@ -304,7 +362,7 @@ class ContratoServiceImplTest {
     void naoAssinaComEmpresaInativa(){
         when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantInativo()));
 
-        assertThrows(RegraNegocioException.class, () -> service.assinar(10L, 1L));
+        assertThrows(RegraNegocioException.class, () -> service.assinar(10L, PDF_ASSINADO, 5L, 1L));
 
         verify(contratoRepositoryPort, never()).buscarPorId(any(), any());
         verify(contratoRepositoryPort, never()).salvar(any());
@@ -320,6 +378,13 @@ class ContratoServiceImplTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private Usuario ana() {
+        Usuario usuario = new Usuario();
+        usuario.setId(5L);
+        usuario.setNome("Ana");
+        return usuario;
+    }
 
     private Cliente clienteComNome(Long id, String nomeCompleto) {
         Cliente c = clienteAtivo();
@@ -369,13 +434,13 @@ class ContratoServiceImplTest {
     private Contrato contratoGerado(Long id) {
         Contrato c = contratoPendente(id);
         c.iniciarGeracao();
-        c.concluirGeracao("tenants/1/contratos/" + id + ".pdf");
+        c.concluirGeracao("tenants/1/contratos/" + id + ".pdf", "hash-original");
         return c;
     }
 
     private Contrato contratoAssinado(Long id) {
         Contrato c = contratoGerado(id);
-        c.marcarComoAssinado();
+        c.marcarComoAssinado("tenants/1/contratos/" + id + "-assinado.pdf", "hash-assinado", 5L, LocalDateTime.of(2026, 9, 29, 12, 0));
         return c;
     }
 

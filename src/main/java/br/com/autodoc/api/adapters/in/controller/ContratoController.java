@@ -6,14 +6,20 @@ import br.com.autodoc.api.adapters.in.web.dto.ContratoDTO;
 import br.com.autodoc.api.adapters.in.web.dto.LinkDownloadDTO;
 import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.StatusContrato;
+import br.com.autodoc.api.application.domain.VersaoPdf;
 import br.com.autodoc.api.application.ports.out.TenantAtualPort;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @Tag(name = "Contrato")
@@ -54,9 +60,13 @@ public class ContratoController {
         return ResponseEntity.ok(contratoService.cancelar(id, tenantAtualPort.tenantId()));
     }
 
-    @PostMapping("/{id}/assinar")
-    public ResponseEntity<ContratoDTO> assinar(@PathVariable Long id) {
-        return ResponseEntity.ok(contratoService.assinar(id, tenantAtualPort.tenantId()));
+    // Quem assinou vem do token ("sub" é o id do usuário), e não do corpo: ninguém assina no nome de outro
+    @PostMapping(path = "/{id}/assinar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ContratoDTO> assinar(@PathVariable Long id,
+                                               @RequestPart("arquivo") MultipartFile arquivo,
+                                               @AuthenticationPrincipal Jwt token) throws IOException {
+        return ResponseEntity.ok(contratoService.assinar(
+                id, arquivo.getBytes(), Long.valueOf(token.getSubject()), tenantAtualPort.tenantId()));
     }
 
     @PostMapping("/{id}/gerar")
@@ -65,7 +75,8 @@ public class ContratoController {
     }
 
     @GetMapping("/{id}/download")
-    public ResponseEntity<LinkDownloadDTO> baixar(@PathVariable Long id) {
-        return ResponseEntity.ok(geracaoContratoService.baixar(id, tenantAtualPort.tenantId()));
+    public ResponseEntity<LinkDownloadDTO> baixar(@PathVariable Long id,
+                                                  @RequestParam(defaultValue = "ORIGINAL") VersaoPdf versao) {
+        return ResponseEntity.ok(geracaoContratoService.baixar(id, versao, tenantAtualPort.tenantId()));
     }
 }

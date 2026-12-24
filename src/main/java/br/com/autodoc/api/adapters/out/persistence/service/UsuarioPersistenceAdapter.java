@@ -1,5 +1,7 @@
 package br.com.autodoc.api.adapters.out.persistence.service;
 
+import java.util.Collection;
+import java.util.List;
 import br.com.autodoc.api.adapters.out.persistence.entity.UsuarioEntity;
 import br.com.autodoc.api.adapters.out.persistence.mapper.UsuarioEntityMapper;
 import br.com.autodoc.api.adapters.out.persistence.repository.UsuarioJpaRepository;
@@ -37,6 +39,14 @@ public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
     public Optional<Usuario> buscarPorId(Long id) {
         return usuarioJpaRepository.findById(id)
                 .map(usuarioEntityMapper::toDomain);
+    }
+
+    @Override
+    public List<Usuario> buscarPorIds(Collection<Long> ids, Long tenantId) {
+        return usuarioJpaRepository.findAllByIdInAndTenantId(ids, tenantId)
+                .stream()
+                .map(usuarioEntityMapper::toDomain)
+                .toList();
     }
 
     @Override
