@@ -4,6 +4,7 @@ import br.com.autodoc.api.adapters.in.web.dto.AdministradorDTO;
 import br.com.autodoc.api.adapters.in.web.dto.CadastroEmpresaDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
+import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.Perfil;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
@@ -14,6 +15,8 @@ import br.com.autodoc.api.application.ports.out.UsuarioRepositoryPort;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -116,6 +119,26 @@ class TenantServiceImplTest {
 
         verify(tenantRepositoryPort, never()).salvar(any());
         verify(usuarioRepositoryPort, never()).salvar(any());
+    }
+
+    // ---------------------------------------------------------------- listar
+
+    @Test
+    void listaAsEmpresasComOCnpjSoComNumeros() {
+        Tenant empresa = new Tenant();
+        empresa.setId(3L);
+        empresa.setNomeFantasia("Empresa Teste");
+        empresa.setCnpj("11.222.333/0001-81");     // o domínio tira a pontuação
+        empresa.setAtivo(true);
+        when(tenantRepositoryPort.listar(0, 10)).thenReturn(new Pagina<>(List.of(empresa), 0, 10, 1L));
+
+        Pagina<TenantDTO> resultado = service.listar(0, 10);
+
+        assertEquals("Empresa Teste", resultado.itens().get(0).getNomeFantasia());
+        assertEquals("11222333000181", resultado.itens().get(0).getCnpj());
+        assertEquals(0, resultado.pagina());
+        assertEquals(10, resultado.tamanho());
+        assertEquals(1L, resultado.total());
     }
 
     // ---------- helpers ----------

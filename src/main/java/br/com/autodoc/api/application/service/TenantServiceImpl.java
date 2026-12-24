@@ -5,6 +5,7 @@ import br.com.autodoc.api.adapters.in.web.dto.AdministradorDTO;
 import br.com.autodoc.api.adapters.in.web.dto.CadastroEmpresaDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TenantDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.TenantDTOMapper;
+import br.com.autodoc.api.application.domain.Pagina;
 import br.com.autodoc.api.application.domain.Perfil;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
@@ -60,6 +61,22 @@ public class TenantServiceImpl implements TenantService {
         resposta.setNome(adminSalvo.getNome());
         resposta.setEmail(adminSalvo.getEmail());
         return new CadastroEmpresaDTO(empresa, resposta);
+    }
+
+    @Override
+    public Pagina<TenantDTO> listar(Integer pagina, Integer tamanho) {
+        Pagina<Tenant> resultado = tenantRepositoryPort.listar(pagina, tamanho);
+
+        return new Pagina<>(
+                resultado
+                        .itens()
+                        .stream()
+                        .map(tenantDTOMapper::toDto)
+                        .toList(),
+                resultado.pagina(),
+                resultado.tamanho(),
+                resultado.total()
+        );
     }
 
     private void validarCnpj(String cnpj) {
