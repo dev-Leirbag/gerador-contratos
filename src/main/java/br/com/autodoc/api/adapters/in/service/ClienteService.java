@@ -9,4 +9,5 @@ public interface ClienteService {
     ClienteDTO buscarPorId(Long id, Long tenantId);
     Pagina<ClienteDTO> listar(Long tenantId, Integer pagina, Integer tamanho);
     ClienteDTO atualizar(Long id, ClienteDTO cliente, Long tenantId);
+    ClienteDTO conferirNomeMae(Long id, String nomeMae, Long tenantId);
 }

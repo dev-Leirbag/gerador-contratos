@@ -64,6 +64,7 @@ Cada **empresa** (tenant) só enxerga os próprios clientes, contratos e arquivo
   - junta a frente e o verso, ficando com o valor mais confiável de cada campo;
   - confere o dígito verificador do CPF e se as datas fazem sentido (nascimento no futuro, expedição antes do nascimento);
   - marca com `"revisar": true` o que o usuário precisa conferir. O nome da mãe vai sempre para revisão;
+  - pode **cadastrar o cliente direto do documento**, quando a leitura é confiável. O nome da mãe fica para conferir, e o contrato só sai depois disso;
   - recusa o arquivo errado (vazio, maior que 5 MB, ou que não seja JPG, PNG ou PDF) **antes** de chamar o OCR;
   - tem limite de 50 leituras por empresa por dia, para ninguém gastar todos os créditos.
 - **Contratos:** criar, listar (com filtro por status e paginação), gerar o PDF, baixar, assinar e cancelar.
@@ -176,6 +177,8 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | Cliente | `GET` | `/clientes` | Lista os clientes (`pagina`, `tamanho`) |
 | Cliente | `GET` | `/clientes/{id}` | Busca um cliente |
 | Cliente | `PUT` | `/clientes/{id}` | Atualiza um cliente |
+| Cliente | `POST` | `/clientes/a-partir-do-documento` | Lê o documento e já cadastra o cliente (multipart: `frente`, `verso` opcional e `tipo`) |
+| Cliente | `PATCH` | `/clientes/{id}/conferir-nome-mae` | Marca o nome da mãe como conferido (`nomeMae`: o lido ou o corrigido) |
 | Documento | `POST` | `/documentos/extracao` | Lê o RG ou a CNH (multipart: `frente`, `verso` opcional e `tipo`) |
 | Contrato | `POST` | `/contratos` | Cria um contrato `PENDENTE` |
 | Contrato | `GET` | `/contratos` | Lista os contratos (`status`, `pagina`, `tamanho`) |
@@ -212,7 +215,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | `tb_cliente` | Os dados do documento: nome, CPF, RG, órgão emissor, datas, nome da mãe e naturalidade. A data de validade é opcional, porque o RG não tem |
 | `tb_contrato` | O contrato: tipo, status, chave do PDF e o motivo do erro, se houver. Na assinatura: a chave do PDF assinado, quem, quando e o hash dos dois arquivos |
 
-Todas as tabelas têm `tenant_id`, `criado_em` e `atualizado_em`. O CPF é único **por empresa**: o mesmo CPF pode ser cliente de empresas diferentes.
+Todas as tabelas têm `tenant_id`, `criado_em` e `atualizado_em`. O CPF é único **por empresa**: o mesmo CPF pode ser cliente de empresas diferentes. No cliente, o `nome_mae_conferido` diz se falta conferir o nome da mãe.
 
 **O ciclo de vida do contrato:**
 
@@ -340,6 +343,13 @@ POST /clientes
   "dataEmissao": "2019-09-18", "dataValidade": "2029-09-18", "dataNascimento": "1990-05-21",
   "nomeMae": "Ana da Silva", "naturalidade": "São Paulo - SP" }
 ```
+
+**Ou os dois passos de uma vez:** `POST /clientes/a-partir-do-documento`, com o mesmo envio do passo 1:
+
+- **Leitura confiável:** 201 com o cliente cadastrado e `"nomeMaeConferido": false`. Antes do contrato, confira o nome da mãe com `PATCH /clientes/1/conferir-nome-mae` e `{ "nomeMae": "Ana da Silva" }`.
+- **Algo a conferir:** 422 com `camposParaRevisar` e `dadosLidos` (o mesmo formato do passo 1), e nada é salvo. Confira e cadastre pelo passo 2.
+
+O Tesseract não dá nota por campo, então com ele tudo vai para revisão: o cadastro direto só acontece com o Textract.
 
 **3. Criar o contrato:**
 

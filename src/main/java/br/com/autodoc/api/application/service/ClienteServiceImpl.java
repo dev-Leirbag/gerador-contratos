@@ -11,6 +11,8 @@ import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 
+import java.util.Objects;
+
 public class ClienteServiceImpl implements ClienteService {
 
     private final ClienteRepositoryPort clienteRepositoryPort;
@@ -74,8 +76,20 @@ public class ClienteServiceImpl implements ClienteService {
 
         clienteNovo.setId(id);
         clienteNovo.setTenantId(tenantId);
+        // Editar outro campo não vale como conferência. Trocar o nome da mãe vale: uma pessoa acabou de digitá-lo
+        boolean nomeMaeMudou = !Objects.equals(clienteAtual.getNomeMae(), clienteNovo.getNomeMae());
+        clienteNovo.setNomeMaeConferido(clienteAtual.isNomeMaeConferido() || nomeMaeMudou);
         Cliente clienteAtualizado = clienteRepositoryPort.salvar(clienteNovo);
         return clienteDTOMapper.toDto(clienteAtualizado);
+    }
+
+    @Override
+    public ClienteDTO conferirNomeMae(Long id, String nomeMae, Long tenantId) {
+        validarEmpresaAtiva(tenantId);
+
+        Cliente cliente = buscarDominio(id, tenantId);
+        cliente.conferirNomeMae(nomeMae);
+        return clienteDTOMapper.toDto(clienteRepositoryPort.salvar(cliente));
     }
 
     private Cliente buscarDominio(Long id, Long tenantId){

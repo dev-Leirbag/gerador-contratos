@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -184,7 +186,59 @@ class ClienteServiceImplTest {
         verify(clienteRepositoryPort, never()).salvar(any());
     }
 
+    // ---------------------------------------------------------------- conferência do nome da mãe
+
+    @Test
+    void editarOutroCampoNaoContaComoConferencia() {
+        prepararClienteAConferir();
+        ClienteDTO novo = dto("12345678900");
+        novo.setNomeMae("ANA DA SILVA");                // o mesmo nome que o OCR leu
+        novo.setNaturalidade("Santos - SP");
+
+        assertFalse(service.atualizar(7L, novo, 1L).getNomeMaeConferido());
+    }
+
+    @Test
+    void corrigirONomeDaMaeNaEdicaoContaComoConferencia() {
+        prepararClienteAConferir();
+        ClienteDTO novo = dto("12345678900");
+        novo.setNomeMae("ANA DE SOUZA SILVA");
+
+        assertTrue(service.atualizar(7L, novo, 1L).getNomeMaeConferido());
+    }
+
+    @Test
+    void confereONomeDaMae() {
+        prepararClienteAConferir();
+
+        ClienteDTO resultado = service.conferirNomeMae(7L, "ANA DE SOUZA SILVA", 1L);
+
+        assertTrue(resultado.getNomeMaeConferido());
+        assertEquals("ANA DE SOUZA SILVA", resultado.getNomeMae());
+        assertEquals("Maria da Silva", resultado.getNomeCompleto());     // o resto não muda
+    }
+
+    @Test
+    void naoConfereClienteDeOutraEmpresa() {
+        when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
+        when(clienteRepositoryPort.buscarPorId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.conferirNomeMae(99L, "ANA", 1L));
+
+        verify(clienteRepositoryPort, never()).salvar(any());
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    // Um cliente que veio do cadastro automático pelo documento
+    private void prepararClienteAConferir() {
+        Cliente cliente = cliente(7L, "12345678900");
+        cliente.setNomeMae("ANA DA SILVA");
+        cliente.setNomeMaeConferido(false);
+        when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
+        when(clienteRepositoryPort.buscarPorId(7L, 1L)).thenReturn(Optional.of(cliente));
+        when(clienteRepositoryPort.salvar(any(Cliente.class))).thenAnswer(chamada -> chamada.getArgument(0));
+    }
 
     private Tenant tenantAtivo(){
         return new Tenant((1L), "Empresa Teste", "11222333000181" ,true);

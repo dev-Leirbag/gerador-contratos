@@ -45,6 +45,9 @@ public class ClienteEntity {
     @Column(nullable = false)
     private String nomeMae;
 
+    @Column(name = "nome_mae_conferido", nullable = false)
+    private boolean nomeMaeConferido;
+
     @Column(nullable = false, length = 100)
     private String naturalidade;
 
