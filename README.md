@@ -165,6 +165,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | Aba | Método | Caminho | O que faz |
 |---|---|---|---|
 | Login | `POST` | `/auth/login` | Recebe e-mail e senha e devolve o token |
+| Login | `GET` | `/auth/me` | Devolve o usuário logado, com o perfil e a empresa |
 | Empresa | `POST` | `/tenants` | Cadastra uma empresa e o primeiro administrador dela (só `SUPER_ADMIN`) |
 | Usuário | `POST` | `/usuarios` | Cadastra um usuário na sua empresa (só `ADMIN`) |
 | Cliente | `POST` | `/clientes` | Cadastra um cliente |
