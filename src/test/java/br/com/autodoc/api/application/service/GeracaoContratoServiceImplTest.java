@@ -13,6 +13,7 @@ import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
+import br.com.autodoc.api.application.ports.out.FilaDeGeracaoPort;
 import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 import org.junit.jupiter.api.Test;
@@ -40,10 +41,11 @@ class GeracaoContratoServiceImplTest {
     TenantRepositoryPort tenantRepositoryPort = mock(TenantRepositoryPort.class);
     GeradorPdfPort geradorPdfPort = mock(GeradorPdfPort.class);
     ArmazenamentoArquivoPort armazenamentoArquivoPort = mock(ArmazenamentoArquivoPort.class);
+    FilaDeGeracaoPort filaDeGeracaoPort = mock(FilaDeGeracaoPort.class);
     // "Hoje" congelado em 29/09/2026: as datas dos clientes nos testes são relativas a esse dia
     Clock clock = Clock.fixed(Instant.parse("2026-09-29T12:00:00Z"), ZoneOffset.UTC);
     GeracaoContratoServiceImpl service = new GeracaoContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort,
-            tenantRepositoryPort, geradorPdfPort, armazenamentoArquivoPort, clock,
+            tenantRepositoryPort, geradorPdfPort, armazenamentoArquivoPort, filaDeGeracaoPort, clock,
             Mappers.getMapper(ContratoDTOMapper.class));
 
     // O status do contrato no momento de cada salvar (o objeto é o mesmo, então o captor só veria o último)
@@ -52,52 +54,53 @@ class GeracaoContratoServiceImplTest {
     // ---------------------------------------------------------------- gerar
 
     @Test
-    void geraOPdfGuardaNoArmazenamentoEConclui() {
+    void salvaComoGerandoAntesDeEnfileirarENaoGeraOPdfNaHora() {
         prepararContrato(StatusContrato.PENDENTE, tenantAtivo(), clienteAdulto());
-        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1, 2, 3});
+        doAnswer(chamada -> {
+            assertEquals(List.of(StatusContrato.GERANDO), statusSalvos);   // o consumidor já precisa achar GERANDO no banco
+            return null;
+        }).when(filaDeGeracaoPort).publicar(42L, 3L);
 
         ContratoDTO resultado = service.gerar(42L, 3L);
 
-        assertEquals(StatusContrato.GERADO, resultado.getStatus());
+        assertEquals(StatusContrato.GERANDO, resultado.getStatus());
         assertEquals("Maria da Silva", resultado.getClienteNome());
-        verify(armazenamentoArquivoPort).salvar("tenants/3/contratos/42.pdf", new byte[]{1, 2, 3}, "application/pdf");
-        assertEquals(List.of(StatusContrato.GERANDO, StatusContrato.GERADO), statusSalvos);   // salvou duas vezes
+        verify(filaDeGeracaoPort).publicar(42L, 3L);
+        verifyNoInteractions(geradorPdfPort, armazenamentoArquivoPort);
     }
 
     @Test
-    void contratoComErroPodeSerGeradoDeNovo() {
+    void contratoComErroPodeSerEnfileiradoDeNovo() {
         prepararContrato(StatusContrato.ERRO, tenantAtivo(), clienteAdulto());
-        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1});
 
         ContratoDTO resultado = service.gerar(42L, 3L);
 
-        assertEquals(StatusContrato.GERADO, resultado.getStatus());
+        assertEquals(StatusContrato.GERANDO, resultado.getStatus());
         assertNull(resultado.getMotivoErro());   // o motivo do erro anterior é apagado
     }
 
     @Test
-    void falhaNoPdfDeixaOContratoComoErroComOMotivo() {
+    void filaForaDoArDeixaOContratoComoErroComOMotivo() {
         prepararContrato(StatusContrato.PENDENTE, tenantAtivo(), clienteAdulto());
-        when(geradorPdfPort.gerar(any(), any(), any())).thenThrow(new IllegalStateException("falhou"));
+        doThrow(new IllegalStateException("fila fora do ar")).when(filaDeGeracaoPort).publicar(42L, 3L);
 
         ContratoDTO resultado = service.gerar(42L, 3L);
 
         assertEquals(StatusContrato.ERRO, resultado.getStatus());
-        assertEquals("Não foi possível gerar o PDF. Tente novamente.", resultado.getMotivoErro());
-        verifyNoInteractions(armazenamentoArquivoPort);
+        assertEquals("Não foi possível enfileirar a geração do PDF. Tente novamente.", resultado.getMotivoErro());
+        assertEquals("Maria da Silva", resultado.getClienteNome());
         assertEquals(List.of(StatusContrato.GERANDO, StatusContrato.ERRO), statusSalvos);
     }
 
     @Test
-    void falhaAoGuardarOArquivoTambemDeixaOContratoComoErro() {
+    void seAConfirmacaoSePerdeuMasOPdfFoiGeradoOContratoContinuaGerado() {
         prepararContrato(StatusContrato.PENDENTE, tenantAtivo(), clienteAdulto());
-        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1});
-        doThrow(new IllegalStateException("S3 fora do ar"))
-                .when(armazenamentoArquivoPort).salvar(anyString(), any(), anyString());
+        when(contratoRepositoryPort.buscarPorId(42L, 3L))
+                .thenReturn(Optional.of(contrato(StatusContrato.PENDENTE)), Optional.of(contrato(StatusContrato.GERADO)));
+        doThrow(new IllegalStateException("sem confirmação")).when(filaDeGeracaoPort).publicar(42L, 3L);
 
-        ContratoDTO resultado = service.gerar(42L, 3L);
-
-        assertEquals(StatusContrato.ERRO, resultado.getStatus());
+        assertEquals(StatusContrato.GERADO, service.gerar(42L, 3L).getStatus());
+        assertEquals(List.of(StatusContrato.GERANDO), statusSalvos);
     }
 
     @Test
@@ -107,7 +110,7 @@ class GeracaoContratoServiceImplTest {
         assertThrows(RegraNegocioException.class, () -> service.gerar(42L, 3L));
 
         verify(contratoRepositoryPort, never()).salvar(any());
-        verifyNoInteractions(geradorPdfPort, armazenamentoArquivoPort);
+        verifyNoInteractions(filaDeGeracaoPort);
     }
 
     @Test
@@ -117,7 +120,7 @@ class GeracaoContratoServiceImplTest {
         assertThrows(RegraNegocioException.class, () -> service.gerar(42L, 3L));
 
         verify(contratoRepositoryPort, never()).salvar(any());
-        verifyNoInteractions(geradorPdfPort);
+        verifyNoInteractions(filaDeGeracaoPort);
     }
 
     @Test
@@ -126,7 +129,7 @@ class GeracaoContratoServiceImplTest {
 
         assertThrows(RegraNegocioException.class, () -> service.gerar(42L, 3L));
 
-        verifyNoInteractions(geradorPdfPort);
+        verifyNoInteractions(filaDeGeracaoPort);
     }
 
     @Test
@@ -134,6 +137,81 @@ class GeracaoContratoServiceImplTest {
         when(contratoRepositoryPort.buscarPorId(42L, 3L)).thenReturn(Optional.empty());
 
         assertThrows(RecursoNaoEncontradoException.class, () -> service.gerar(42L, 3L));
+    }
+
+    // ---------------------------------------------------------------- processar (chamado pela fila)
+
+    @Test
+    void geraOPdfGuardaNoArmazenamentoEConclui() {
+        prepararContrato(StatusContrato.GERANDO, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1, 2, 3});
+
+        service.processar(42L, 3L);
+
+        verify(armazenamentoArquivoPort).salvar("tenants/3/contratos/42.pdf", new byte[]{1, 2, 3}, "application/pdf");
+        assertEquals(List.of(StatusContrato.GERADO), statusSalvos);
+    }
+
+    @Test
+    void mensagemRepetidaEIgnorada() {
+        prepararContrato(StatusContrato.GERADO, tenantAtivo(), clienteAdulto());
+
+        service.processar(42L, 3L);
+
+        verifyNoInteractions(geradorPdfPort, armazenamentoArquivoPort);
+        verify(contratoRepositoryPort, never()).salvar(any());
+    }
+
+    @Test
+    void falhaNoPdfDeixaOContratoComoErro() {
+        prepararContrato(StatusContrato.GERANDO, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenThrow(new IllegalStateException("falhou"));
+
+        service.processar(42L, 3L);
+
+        verifyNoInteractions(armazenamentoArquivoPort);
+        assertEquals(List.of(StatusContrato.ERRO), statusSalvos);
+    }
+
+    @Test
+    void falhaAoGuardarOArquivoTambemDeixaOContratoComoErro() {
+        prepararContrato(StatusContrato.GERANDO, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1});
+        doThrow(new IllegalStateException("S3 fora do ar"))
+                .when(armazenamentoArquivoPort).salvar(anyString(), any(), anyString());
+
+        service.processar(42L, 3L);
+
+        assertEquals(List.of(StatusContrato.ERRO), statusSalvos);
+    }
+
+    @Test
+    void falhaNoBancoSaiComoExcecaoParaAFilaTentarDeNovo() {
+        prepararContrato(StatusContrato.GERANDO, tenantAtivo(), clienteAdulto());
+        when(geradorPdfPort.gerar(any(), any(), any())).thenReturn(new byte[]{1});
+        doThrow(new IllegalStateException("banco fora do ar")).when(contratoRepositoryPort).salvar(any());
+
+        assertThrows(IllegalStateException.class, () -> service.processar(42L, 3L));
+    }
+
+    // ---------------------------------------------------------------- registrarFalha (a fila desistiu)
+
+    @Test
+    void quandoAFilaDesisteOContratoVaiParaErro() {
+        prepararContrato(StatusContrato.GERANDO, tenantAtivo(), clienteAdulto());
+
+        service.registrarFalha(42L, 3L);
+
+        assertEquals(List.of(StatusContrato.ERRO), statusSalvos);
+    }
+
+    @Test
+    void falhaAtrasadaNaoEstragaUmContratoJaGerado() {
+        prepararContrato(StatusContrato.GERADO, tenantAtivo(), clienteAdulto());
+
+        service.registrarFalha(42L, 3L);
+
+        verify(contratoRepositoryPort, never()).salvar(any());
     }
 
     // ---------------------------------------------------------------- baixar

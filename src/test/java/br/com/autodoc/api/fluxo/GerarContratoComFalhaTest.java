@@ -58,12 +58,11 @@ class GerarContratoComFalhaTest extends TesteIntegracaoBase {
         ContratoDTO contrato = prepararContratoPendente();
         when(geradorPdf.gerar(any(), any(), any())).thenThrow(new IllegalStateException("falhou"));
 
-        ContratoDTO resultado = geracaoContratoService.gerar(contrato.getId(), empresaId);
+        geracaoContratoService.gerar(contrato.getId(), empresaId);
 
+        ContratoDTO resultado = contratoService.buscarPorId(contrato.getId(), empresaId);
         assertEquals(StatusContrato.ERRO, resultado.getStatus());
         assertNotNull(resultado.getMotivoErro());
-        // e ficou assim no banco
-        assertEquals(StatusContrato.ERRO, contratoService.buscarPorId(contrato.getId(), empresaId).getStatus());
     }
 
     @Test
@@ -74,9 +73,9 @@ class GerarContratoComFalhaTest extends TesteIntegracaoBase {
 
         // agora funciona. É doReturn, e não when(...): o when chamaria o mock, que ainda lança a exceção acima
         doReturn(new byte[]{1, 2, 3}).when(geradorPdf).gerar(any(), any(), any());
-        ContratoDTO resultado = geracaoContratoService.gerar(contrato.getId(), empresaId);
+        geracaoContratoService.gerar(contrato.getId(), empresaId);
 
-        assertEquals(StatusContrato.GERADO, resultado.getStatus());
+        assertEquals(StatusContrato.GERADO, contratoService.buscarPorId(contrato.getId(), empresaId).getStatus());
     }
 
     // ---------- helpers ----------

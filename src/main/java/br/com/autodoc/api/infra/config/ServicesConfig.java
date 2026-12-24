@@ -16,6 +16,7 @@ import br.com.autodoc.api.application.ports.out.ArmazenamentoArquivoPort;
 import br.com.autodoc.api.application.ports.out.ClienteRepositoryPort;
 import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
 import br.com.autodoc.api.application.ports.out.ExtracaoDocumentoPort;
+import br.com.autodoc.api.application.ports.out.FilaDeGeracaoPort;
 import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.GeradorTokenPort;
 import br.com.autodoc.api.application.ports.out.ContratoRepositoryPort;
@@ -66,10 +67,10 @@ public class ServicesConfig {
     @Bean
     GeracaoContratoService geracaoContratoService(ContratoRepositoryPort contratoRepositoryPort, ClienteRepositoryPort clienteRepositoryPort,
                                                   TenantRepositoryPort tenantRepositoryPort, GeradorPdfPort geradorPdfPort,
-                                                  ArmazenamentoArquivoPort armazenamentoArquivoPort, Clock clock,
+                                                  ArmazenamentoArquivoPort armazenamentoArquivoPort, FilaDeGeracaoPort filaDeGeracaoPort, Clock clock,
                                                   ContratoDTOMapper contratoDTOMapper){
         return new GeracaoContratoServiceImpl(contratoRepositoryPort, clienteRepositoryPort, tenantRepositoryPort,
-                geradorPdfPort, armazenamentoArquivoPort, clock, contratoDTOMapper);
+                geradorPdfPort, armazenamentoArquivoPort, filaDeGeracaoPort, clock, contratoDTOMapper);
     }
 
     // O limite é criado junto com o service: ele guarda a contagem de leituras do dia
