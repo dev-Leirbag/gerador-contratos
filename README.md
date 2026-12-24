@@ -159,7 +159,7 @@ src/main/java/br/com/autodoc/api
 
 - **Token JWT** com o usuário, a empresa (`tenantId`) e o perfil. O token vence em 60 minutos.
 - **A empresa vem do token.** Todas as consultas filtram por ela, e um recurso de outra empresa responde **404**, e não 403, para nem revelar que ele existe.
-- **Quem cria empresas** é só o `SUPER_ADMIN`. O primeiro é criado pela própria API na primeira subida: o `admin@teste.com` no profile `dev`, e o seu em produção (veja [Imagem Docker e produção](#-imagem-docker-e-produção)).
+- **Quem cria empresas** é só o `SUPER_ADMIN`. O primeiro é criado pela própria API na primeira subida: o `admin@teste.com` no profile `dev`, e o seu em produção (veja [Imagem Docker e produção](#-imagem-docker-e-produção)). O `POST /usuarios` recusa esse perfil com **422**, seja quem for que pediu: senão, o administrador de uma empresa poderia dar a si mesmo o acesso a todas.
 - **Senhas** guardadas com BCrypt. O segredo do JWT vem de variável de ambiente e nunca vai para o Git.
 - **Os logs** mostram a empresa de cada requisição (`INFO [tenant=3]`), mas nunca o CPF, o RG ou o nome da mãe.
 - **As fotos dos documentos não são salvas**: elas só existem durante a requisição.
