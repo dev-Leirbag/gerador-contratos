@@ -12,6 +12,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -31,6 +33,14 @@ public class ClientePersistenceAdapter implements ClienteRepositoryPort {
     public Optional<Cliente> buscarPorId(Long id, Long tenantId) {
         return clienteJpaRepository.findByIdAndTenantId(id, tenantId)
                 .map(clienteEntityMapper::toDomain);
+    }
+
+    @Override
+    public List<Cliente> buscarPorIds(Collection<Long> ids, Long tenantId) {
+        return clienteJpaRepository.findAllByIdInAndTenantId(ids, tenantId)
+                .stream()
+                .map(clienteEntityMapper::toDomain)
+                .toList();
     }
 
     @Override

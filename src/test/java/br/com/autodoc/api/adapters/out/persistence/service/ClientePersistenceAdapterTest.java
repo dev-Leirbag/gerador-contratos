@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -52,6 +53,20 @@ class ClientePersistenceAdapterTest extends TesteIntegracaoBase {
         // o mesmo CPF na mesma empresa: o segundo salvar lança erro
         clientes.salvar(cliente("Maria", "12345678909", empresaA.getId()));
         assertThrows(Exception.class, () -> clientes.salvar(cliente("João", "12345678909", empresaA.getId())));
+    }
+
+    @Test
+    void buscarPorIdsNaoTrazClienteDeOutraEmpresa() {
+        Tenant empresaA = tenants.salvar(tenant("Empresa A", "11111111000111"));
+        Tenant empresaB = tenants.salvar(tenant("Empresa B", "22222222000122"));
+        Cliente maria = clientes.salvar(cliente("Maria", "12345678909", empresaA.getId()));
+        Cliente joao = clientes.salvar(cliente("João", "52998224725", empresaA.getId()));
+        Cliente daB = clientes.salvar(cliente("Bruno", "12345678909", empresaB.getId()));
+
+        List<Cliente> encontrados = clientes.buscarPorIds(List.of(maria.getId(), joao.getId(), daB.getId()), empresaA.getId());
+
+        assertEquals(List.of("João", "Maria"), encontrados.stream().map(Cliente::getNomeCompleto).sorted().toList());
+        assertTrue(clientes.buscarPorIds(List.of(), empresaA.getId()).isEmpty());   // página vazia não dá erro
     }
 
     // ---------- helpers: só montam objetos de teste.
