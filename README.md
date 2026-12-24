@@ -159,10 +159,7 @@ src/main/java/br/com/autodoc/api
 
 - **Token JWT** com o usuário, a empresa (`tenantId`) e o perfil. O token vence em 60 minutos.
 - **A empresa vem do token.** Todas as consultas filtram por ela, e um recurso de outra empresa responde **404**, e não 403, para nem revelar que ele existe.
-- **Quem cria empresas** é só o `SUPER_ADMIN`. Fora do profile `dev`, ninguém nasce `SUPER_ADMIN`: promova o primeiro direto no banco, uma vez só:
-  ```sql
-  UPDATE tb_usuario SET role = 'SUPER_ADMIN' WHERE email = 'voce@suaempresa.com';
-  ```
+- **Quem cria empresas** é só o `SUPER_ADMIN`. O primeiro é criado pela própria API na primeira subida: o `admin@teste.com` no profile `dev`, e o seu em produção (veja [Imagem Docker e produção](#-imagem-docker-e-produção)).
 - **Senhas** guardadas com BCrypt. O segredo do JWT vem de variável de ambiente e nunca vai para o Git.
 - **Os logs** mostram a empresa de cada requisição (`INFO [tenant=3]`), mas nunca o CPF, o RG ou o nome da mãe.
 - **As fotos dos documentos não são salvas**: elas só existem durante a requisição.
@@ -304,7 +301,7 @@ S3_BUCKET=nome-do-bucket-dos-contratos
 | `SERVER_PORT` | A porta da API (o padrão é 8082) |
 | `SPRING_PROFILES_ACTIVE` | `dev` liga o Swagger, mostra o SQL no log e cria o primeiro usuário |
 | `JWT_SEGREDO` | Assina os tokens de login (mínimo de 32 caracteres) |
-| `ADMIN_SENHA_INICIAL` | A senha do usuário `admin@teste.com` (`SUPER_ADMIN`), criado só no profile `dev` |
+| `ADMIN_SENHA_INICIAL` | A senha do primeiro `SUPER_ADMIN`. No profile `dev`, ele é o `admin@teste.com` |
 | `RABBITMQ_USER` e `RABBITMQ_PASSWORD` | O acesso à fila. O Docker Compose cria o RabbitMQ com eles. O endereço padrão é `localhost:5672` (para mudar: `RABBITMQ_HOST` e `RABBITMQ_PORT`) |
 | `CORS_ORIGENS` | Opcional. O endereço do front, se for diferente do da API (veja [Imagem Docker e produção](#-imagem-docker-e-produção)) |
 | `OCR_PROVIDER` | `aws` (Textract) ou `tesseract` (grátis) |
@@ -436,6 +433,9 @@ curl.exe http://localhost:8082/actuator/health      # {"status":"UP"}
 ```
 
 - **O `.env` nunca entra na imagem.** Em produção, os segredos são variáveis de ambiente do servidor.
+- **O primeiro acesso:** com o banco vazio, a API cria a primeira empresa e o primeiro `SUPER_ADMIN` a partir de quatro variáveis: `ADMIN_EMAIL`, `ADMIN_SENHA_INICIAL`, `EMPRESA_NOME` e `EMPRESA_CNPJ`.
+  - Se faltar alguma, a API sobe, e o log diz qual falta. Se o CNPJ ou o e-mail for inválido, ela não sobe, e o log explica.
+  - Depois que existe uma empresa, elas são ignoradas: reiniciar não cria outro usuário nem troca a senha. Pode apagá-las do servidor depois do primeiro login.
 - **A saúde:** o `GET /actuator/health` responde sem token. É o único endpoint do Actuator que existe. Ele fica `DOWN` se o banco cair, mas não se o RabbitMQ cair, porque aí só a geração do PDF para.
 - **Para parar**, dê tempo de as requisições em andamento terminarem: `docker stop -t 30 gerador-contratos-api`. A API espera até 20 segundos, e o padrão do Docker é matar o container em 10.
 - **O RabbitMQ contratado** (CloudAMQP, Amazon MQ...) costuma pedir `RABBITMQ_SSL=true`, `RABBITMQ_PORT=5671` e o `RABBITMQ_VHOST` da conta.
