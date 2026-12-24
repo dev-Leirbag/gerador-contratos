@@ -35,7 +35,7 @@ public class ClienteDTO {
     @NotNull(message = "A data de emissão é obrigatória")
     private LocalDate dataEmissao;
 
-    @NotNull(message = "A data de validade é obrigatória")
+    // Opcional: a CNH tem validade, o RG não
     private LocalDate dataValidade;
 
     @NotNull(message = "A data de nascimento é obrigatória")

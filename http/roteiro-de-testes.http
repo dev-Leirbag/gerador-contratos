@@ -326,6 +326,22 @@ Content-Type: application/json
     });
 %}
 
+### 3.6b O RG não tem validade: salvar sem a data também funciona (200)
+PUT {{host}}/clientes/{{clienteId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeCompleto": "Maria do Roteiro", "cpf": "{{cpfAdulto}}", "rg": "123456789", "orgaoEmissor": "SSP/SP",
+  "dataEmissao": "2019-09-18", "dataNascimento": "1990-05-21",
+  "nomeMae": "Ana do Roteiro", "naturalidade": "São Paulo - SP" }
+
+> {%
+    client.test("aceita o documento sem validade", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(!response.body.dataValidade, "validade: " + response.body.dataValidade);
+    });
+%}
+
 ### 3.7 Cliente que não existe: 404
 GET {{host}}/clientes/999999999
 Authorization: Bearer {{token}}

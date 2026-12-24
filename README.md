@@ -204,7 +204,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 |---|---|
 | `tb_tenant` | A empresa: nome fantasia, CNPJ e se está ativa |
 | `tb_usuario` | Quem acessa o sistema: nome, e-mail, senha (BCrypt) e perfil |
-| `tb_cliente` | Os dados do documento: nome, CPF, RG, órgão emissor, datas, nome da mãe e naturalidade |
+| `tb_cliente` | Os dados do documento: nome, CPF, RG, órgão emissor, datas, nome da mãe e naturalidade. A data de validade é opcional, porque o RG não tem |
 | `tb_contrato` | O contrato: tipo, status, chave do PDF e o motivo do erro, se houver |
 
 Todas as tabelas têm `tenant_id`, `criado_em` e `atualizado_em`. O CPF é único **por empresa**: o mesmo CPF pode ser cliente de empresas diferentes.
@@ -226,7 +226,7 @@ stateDiagram-v2
     CANCELADO --> [*]
 ```
 
-Para gerar, a empresa precisa estar ativa, e o cliente precisa ser maior de idade e ter o documento dentro da validade. Se alguma regra falhar, nada muda e o contrato continua como estava.
+Para gerar, a empresa precisa estar ativa, e o cliente precisa ser maior de idade e ter o documento dentro da validade (o RG não tem validade, então sempre passa). Se alguma regra falhar, nada muda e o contrato continua como estava.
 
 ## 🚀 Como rodar
 

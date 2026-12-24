@@ -36,7 +36,7 @@ public class ClienteEntity {
     @Column(nullable = false)
     private LocalDate dataEmissao;
 
-    @Column(nullable = false)
+    @Column     // opcional: o RG não tem validade
     private LocalDate dataValidade;
 
     @Column(nullable = false)

@@ -137,8 +137,9 @@ public class Cliente {
         return idade(clock) >= MAIORIDADE;
     }
 
+    // Sem validade (o RG), o documento vale. Com validade (a CNH), não pode estar vencido.
     public boolean isDocumentoValido(Clock clock){
-        return !dataValidade.isBefore(LocalDate.now(clock));
+        return dataValidade == null || !dataValidade.isBefore(LocalDate.now(clock));
     }
 
     public void validarParaContrato(Clock clock){
