@@ -52,6 +52,9 @@ class GerarContratoFluxoTest extends TesteIntegracaoBase {
         assertEquals(StatusContrato.GERADO, gerado.getStatus());
         assertTrue(armazenamento.contem("tenants/" + empresaId + "/contratos/" + contrato.getId() + ".pdf"));
         assertNotNull(geracaoContratoService.baixar(contrato.getId(), empresaId).url());
+        assertEquals("Maria da Silva", gerado.getClienteNome());
+        assertEquals("Maria da Silva",
+                contratoService.listar(empresaId, null, 0, 20).itens().get(0).getClienteNome());
     }
 
     @Test

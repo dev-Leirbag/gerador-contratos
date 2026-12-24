@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 
 @Tag(name = "Contrato")
 @RestController
@@ -40,6 +41,12 @@ public class ContratoController {
                                       @RequestParam(defaultValue = "0") int pagina,
                                       @RequestParam(defaultValue = "20") int tamanho) {
         return ResponseEntity.ok(contratoService.listar(tenantAtualPort.tenantId(), status, pagina, tamanho));
+    }
+
+    // Um caminho fixo vence um com variável: o Spring escolhe este antes do /{id}
+    @GetMapping("/tipos")
+    public ResponseEntity<List<String>> tiposDisponiveis() {
+        return ResponseEntity.ok(contratoService.tiposDisponiveis());
     }
 
     @PostMapping("/{id}/cancelar")

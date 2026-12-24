@@ -75,7 +75,9 @@ public class GeracaoContratoServiceImpl implements GeracaoContratoService {
             log.error("Falha ao gerar o contrato {}", contrato.getId(), e);    // só o id no log (LGPD)
             contrato.registrarErro("Não foi possível gerar o PDF. Tente novamente.");
         }
-        return contratoDTOMapper.toDto(contratoRepositoryPort.salvar(contrato));
+        ContratoDTO contratoDTO = contratoDTOMapper.toDto(contratoRepositoryPort.salvar(contrato));
+        contratoDTO.setClienteNome(cliente.getNomeCompleto());
+        return contratoDTO;
     }
 
     @Override

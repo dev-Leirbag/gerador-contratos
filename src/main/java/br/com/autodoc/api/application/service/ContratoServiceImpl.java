@@ -12,6 +12,10 @@ import br.com.autodoc.api.application.ports.out.GeradorPdfPort;
 import br.com.autodoc.api.application.ports.out.TenantRepositoryPort;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class ContratoServiceImpl implements ContratoService {
 
@@ -35,30 +39,35 @@ public class ContratoServiceImpl implements ContratoService {
     public ContratoDTO criar(ContratoDTO contrato, Long tenantId) {
 
         validaEmpresaAtiva(tenantId);
-        validarClienteParaContrato(contrato.getClienteId(), tenantId);
+        Cliente cliente = buscarClienteParaContrato(contrato.getClienteId(), tenantId);
         validarTipoContrato(contrato.getTipoContrato());
 
         Contrato contratoDomain = Contrato.novo(contrato.getTipoContrato(), contrato.getClienteId(), tenantId);
         contratoDomain = contratoRepositoryPort.salvar(contratoDomain);
 
-        return contratoDTOMapper.toDto(contratoDomain);
+        return paraDto(contratoDomain, cliente.getNomeCompleto());
     }
 
 
     @Override
     public ContratoDTO buscarPorId(Long id, Long tenantId) {
-        return contratoDTOMapper.toDto(buscarDominio(id, tenantId));
+        return comNomeDoCliente(buscarDominio(id, tenantId), tenantId);
     }
 
     @Override
     public Pagina<ContratoDTO> listar(Long tenantId, StatusContrato statusContrato, Integer pagina, Integer tamanho) {
         Pagina<Contrato> resultado = contratoRepositoryPort.listar(tenantId, statusContrato, pagina, tamanho);
 
+        // Uma consulta só para os clientes de todos os contratos da página (e não uma por contrato)
+        Set<Long> idsDosClientes = resultado.itens().stream().map(Contrato::getClienteId).collect(Collectors.toSet());
+        Map<Long, String> nomes = clienteRepositoryPort.buscarPorIds(idsDosClientes, tenantId).stream()
+                .collect(Collectors.toMap(Cliente::getId, Cliente::getNomeCompleto));
+
         return new Pagina<>(
                 resultado
                         .itens()
                         .stream()
-                        .map(contratoDTOMapper::toDto)
+                        .map(contrato -> paraDto(contrato, nomes.get(contrato.getClienteId())))
                         .toList(),
                 resultado.pagina(),
                 resultado.tamanho(),
@@ -74,7 +83,7 @@ public class ContratoServiceImpl implements ContratoService {
         contrato.cancelar();
         contrato = contratoRepositoryPort.salvar(contrato);
 
-        return contratoDTOMapper.toDto(contrato);
+        return comNomeDoCliente(contrato, tenantId);
     }
 
     @Override
@@ -85,8 +94,27 @@ public class ContratoServiceImpl implements ContratoService {
         contrato.marcarComoAssinado();
         contrato = contratoRepositoryPort.salvar(contrato);
 
-        return contratoDTOMapper.toDto(contrato);
+        return comNomeDoCliente(contrato, tenantId);
 
+    }
+
+    @Override
+    public List<String> tiposDisponiveis() {
+        return geradorPdfPort.tiposDisponiveis();
+    }
+
+    // Para um contrato só: busca o cliente dele. Na listagem, os clientes são buscados todos de uma vez
+    private ContratoDTO comNomeDoCliente(Contrato contrato, Long tenantId) {
+        String nome = clienteRepositoryPort.buscarPorId(contrato.getClienteId(), tenantId)
+                .map(Cliente::getNomeCompleto)
+                .orElse(null);
+        return paraDto(contrato, nome);
+    }
+
+    private ContratoDTO paraDto(Contrato contrato, String clienteNome) {
+        ContratoDTO contratoDTO = contratoDTOMapper.toDto(contrato);
+        contratoDTO.setClienteNome(clienteNome);
+        return contratoDTO;
     }
 
     private void validaEmpresaAtiva(Long tenantId) {
@@ -95,11 +123,12 @@ public class ContratoServiceImpl implements ContratoService {
         tenant.validarAtivo();
     }
 
-    private void validarClienteParaContrato(Long clienteId, Long tenantId) {
+    private Cliente buscarClienteParaContrato(Long clienteId, Long tenantId) {
         Cliente cliente = clienteRepositoryPort.buscarPorId(clienteId, tenantId)
                 .orElseThrow(() -> new RegraNegocioException("Cliente não encontrado."));
 
         cliente.validarParaContrato(clock);
+        return cliente;
     }
 
     // Sem um modelo .jrxml para o tipo, o contrato nunca conseguiria ser gerado: melhor recusar já na criação

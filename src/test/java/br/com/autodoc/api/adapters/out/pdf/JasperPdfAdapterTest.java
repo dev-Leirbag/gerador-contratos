@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.spy;
@@ -54,6 +55,15 @@ class JasperPdfAdapterTest {
         assertTrue(adapter.temModelo("PRESTACAO_SERVICO"));   // existe o prestacao_servico.jrxml
         assertFalse(adapter.temModelo("TIPO_SEM_MODELO"));
         assertFalse(adapter.temModelo(null));
+    }
+
+    @Test
+    void todoTipoDisponivelTemModelo() {
+        List<String> tipos = adapter.tiposDisponiveis();
+
+        assertTrue(tipos.contains("PRESTACAO_SERVICO"));
+        // o que a lista oferece tem que ser aceito na criação do contrato
+        tipos.forEach(tipo -> assertTrue(adapter.temModelo(tipo), "sem modelo: " + tipo));
     }
 
     @Test

@@ -12,15 +12,21 @@ import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperReport;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -65,6 +71,23 @@ public class JasperPdfAdapter implements GeradorPdfPort {
     @Override
     public boolean temModelo(String tipoContrato) {
         return tipoContrato != null && getClass().getClassLoader().getResource(caminhoDoModelo(tipoContrato)) != null;
+    }
+
+    // O PathMatchingResourcePatternResolver acha os modelos também quando a aplicação roda de dentro do .jar
+    @Override
+    public List<String> tiposDisponiveis() {
+        try {
+            Resource[] modelos = new PathMatchingResourcePatternResolver()
+                    .getResources("classpath:" + PASTA_DOS_MODELOS + "*.jrxml");
+            return Arrays.stream(modelos)
+                    .map(Resource::getFilename)
+                    .filter(Objects::nonNull)
+                    .map(nome -> nome.replace(".jrxml", "").toUpperCase(Locale.ROOT))   // prestacao_servico.jrxml → PRESTACAO_SERVICO
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Não foi possível listar os modelos de contrato", e);
+        }
     }
 
     private static String caminhoDoModelo(String tipoContrato) {

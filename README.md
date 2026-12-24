@@ -178,6 +178,7 @@ Todos exigem o header `Authorization: Bearer <token>`, menos o login. A document
 | Contrato | `POST` | `/contratos` | Cria um contrato `PENDENTE` |
 | Contrato | `GET` | `/contratos` | Lista os contratos (`status`, `pagina`, `tamanho`) |
 | Contrato | `GET` | `/contratos/{id}` | Busca um contrato |
+| Contrato | `GET` | `/contratos/tipos` | Lista os tipos de contrato que têm modelo |
 | Contrato | `POST` | `/contratos/{id}/gerar` | Gera o PDF |
 | Contrato | `GET` | `/contratos/{id}/download` | Devolve o link de download e quando ele expira |
 | Contrato | `POST` | `/contratos/{id}/assinar` | Marca como assinado |
@@ -353,7 +354,7 @@ POST /contratos
 { "url": "https://...", "expiraEm": "2026-09-29T15:10:00" }
 ```
 
-**Os modelos de contrato** ficam em [`src/main/resources/templates/contratos`](src/main/resources/templates/contratos), um `.jrxml` por tipo. O tipo `PRESTACAO_SERVICO` usa o `prestacao_servico.jrxml`. Para mudar o layout, abra o arquivo no **Jaspersoft Studio**. Para criar um tipo novo, crie um `.jrxml` com o nome do tipo em minúsculas.
+**Os modelos de contrato** ficam em [`src/main/resources/templates/contratos`](src/main/resources/templates/contratos), um `.jrxml` por tipo. O tipo `PRESTACAO_SERVICO` usa o `prestacao_servico.jrxml`. Para mudar o layout, abra o arquivo no **Jaspersoft Studio**. Para criar um tipo novo, crie um `.jrxml` com o nome do tipo em minúsculas: ele já aparece no `GET /contratos/tipos`.
 
 ## ☁️ Com AWS ou de graça
 
