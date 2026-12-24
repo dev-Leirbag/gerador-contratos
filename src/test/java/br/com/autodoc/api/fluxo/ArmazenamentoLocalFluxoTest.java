@@ -167,7 +167,8 @@ class ArmazenamentoLocalFluxoTest extends TesteIntegracaoBase {
         novo.setClienteId(clienteId);
         ContratoDTO contrato = contratoService.criar(novo, empresaId);
 
-        ContratoDTO gerado = geracaoContratoService.gerar(contrato.getId(), empresaId);
+        geracaoContratoService.gerar(contrato.getId(), empresaId);
+        ContratoDTO gerado = contratoService.buscarPorId(contrato.getId(), empresaId);
         assertEquals(StatusContrato.GERADO, gerado.getStatus());
         return gerado;
     }

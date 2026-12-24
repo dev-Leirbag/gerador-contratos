@@ -48,9 +48,11 @@ class GerarContratoFluxoTest extends TesteIntegracaoBase {
         Long clienteId = clienteService.cadastrar(clienteNascidoHa(30), empresaId).getId();
         ContratoDTO contrato = contratoService.criar(novoContrato(clienteId), empresaId);
 
-        ContratoDTO gerado = geracaoContratoService.gerar(contrato.getId(), empresaId);
+        ContratoDTO resposta = geracaoContratoService.gerar(contrato.getId(), empresaId);
+        ContratoDTO gerado = contratoService.buscarPorId(contrato.getId(), empresaId);
 
-        assertEquals(StatusContrato.GERADO, gerado.getStatus());
+        assertEquals(StatusContrato.GERANDO, resposta.getStatus());     // o que o usuário recebe na hora
+        assertEquals(StatusContrato.GERADO, gerado.getStatus());        // como fica depois que a fila processa
         assertTrue(armazenamento.contem("tenants/" + empresaId + "/contratos/" + contrato.getId() + ".pdf"));
         assertNotNull(geracaoContratoService.baixar(contrato.getId(), VersaoPdf.ORIGINAL, empresaId).url());
         assertEquals("Maria da Silva", gerado.getClienteNome());
@@ -66,7 +68,8 @@ class GerarContratoFluxoTest extends TesteIntegracaoBase {
         ClienteDTO cliente = clienteService.cadastrar(clienteComRg, empresaId);
         ContratoDTO contrato = contratoService.criar(novoContrato(cliente.getId()), empresaId);
 
-        ContratoDTO gerado = geracaoContratoService.gerar(contrato.getId(), empresaId);
+        geracaoContratoService.gerar(contrato.getId(), empresaId);
+        ContratoDTO gerado = contratoService.buscarPorId(contrato.getId(), empresaId);
 
         assertNull(clienteService.buscarPorId(cliente.getId(), empresaId).getDataValidade());
         assertEquals(StatusContrato.GERADO, gerado.getStatus());

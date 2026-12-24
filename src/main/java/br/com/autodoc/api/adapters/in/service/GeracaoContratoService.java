@@ -10,6 +10,14 @@ import br.com.autodoc.api.application.domain.VersaoPdf;
  */
 public interface GeracaoContratoService {
 
+    /** Confere as regras, põe o contrato na fila e responde na hora, com o contrato em GERANDO. */
     ContratoDTO gerar(Long contratoId, Long tenantId);
+
+    /** Gera o PDF de um contrato que saiu da fila. Uma mensagem repetida é ignorada. */
+    void processar(Long contratoId, Long tenantId);
+
+    /** Põe em ERRO um contrato que a fila desistiu de processar, para ele não ficar GERANDO para sempre. */
+    void registrarFalha(Long contratoId, Long tenantId);
+
     LinkDownloadDTO baixar(Long contratoId, VersaoPdf versao, Long tenantId);
 }

@@ -180,12 +180,12 @@ class ContratoControllerTest {
     }
 
     @Test
-    void geraOContratoEDevolveOStatus() throws Exception {
-        when(geracaoContratoService.gerar(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.GERADO));
+    void gerarRespondeNaHoraComOContratoGerando() throws Exception {
+        when(geracaoContratoService.gerar(10L, 1L)).thenReturn(contratoDTO(10L, StatusContrato.GERANDO));
 
         mockMvc.perform(post("/contratos/10/gerar"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("GERADO"));
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("GERANDO"));
     }
 
     @Test
@@ -195,7 +195,7 @@ class ContratoControllerTest {
         when(geracaoContratoService.gerar(10L, 1L)).thenReturn(comErro);
 
         mockMvc.perform(post("/contratos/10/gerar"))
-                .andExpect(status().isOk())
+                .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("ERRO"))
                 .andExpect(jsonPath("$.motivoErro").value("Não foi possível gerar o PDF. Tente novamente."));
     }
