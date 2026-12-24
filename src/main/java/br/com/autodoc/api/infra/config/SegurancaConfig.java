@@ -18,10 +18,13 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
@@ -32,7 +35,12 @@ import static org.springframework.security.config.http.SessionCreationPolicy.STA
 public class SegurancaConfig {
 
     @Bean
-    SecurityFilterChain filtros(HttpSecurity http, TenantAtualPort tenantAtualPort) throws Exception {
+    SecurityFilterChain filtros(HttpSecurity http, TenantAtualPort tenantAtualPort,
+                                @Value("${app.cors.origens}") List<String> origens) throws Exception {
+        // Sem origens, o CORS nem é ligado: com o front e a API no mesmo endereço, ele não é preciso
+        if (!origens.isEmpty()) {
+            http.cors(cors -> cors.configurationSource(corsPara(origens)));
+        }
         return http
                 .csrf(csrf -> csrf.disable())                                     // API com token, sem cookies
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(STATELESS)) // sem sessão no servidor
@@ -45,6 +53,30 @@ public class SegurancaConfig {
                 // depois do filtro que lê o token: põe o tenant em todas as linhas de log ([tenant=3])
                 .addFilterAfter(new TenantNoLogFilter(tenantAtualPort), BearerTokenAuthenticationFilter.class)
                 .build();
+    }
+
+    /**
+     * O navegador só deixa um site chamar uma API de outro endereço se a API disser que aceita aquela origem.
+     * Não precisa de allowCredentials: o token vai no header Authorization, e não num cookie.
+     */
+    static UrlBasedCorsConfigurationSource corsPara(List<String> origens) {
+        for (String origem : origens) {
+            // Um valor errado impede a API de subir. Senão, o "*" liberaria todos os sites, e uma barra
+            // ou um caminho no fim fariam o navegador bloquear o front sem ninguém entender por quê
+            if (!origem.matches("https?://[^/*\\s]+")) {
+                throw new IllegalArgumentException("Origem inválida em CORS_ORIGENS: \"" + origem
+                        + "\". Use o endereço completo, sem barra no fim e sem *, como https://app.meudominio.com");
+            }
+        }
+        CorsConfiguration configuracao = new CorsConfiguration();
+        configuracao.setAllowedOrigins(origens);
+        configuracao.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        configuracao.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuracao.setMaxAge(3600L);     // o navegador guarda por 1 hora a resposta do OPTIONS (o "preflight")
+
+        UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
+        fonte.registerCorsConfiguration("/**", configuracao);
+        return fonte;
     }
 
     // Quem tem um perfil também tem os de baixo: o SUPER_ADMIN passa no hasRole('ADMIN'), e o ADMIN no de OPERADOR
