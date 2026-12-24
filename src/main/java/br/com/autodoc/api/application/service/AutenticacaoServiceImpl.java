@@ -1,11 +1,14 @@
 package br.com.autodoc.api.application.service;
 
 import br.com.autodoc.api.adapters.in.service.AutenticacaoService;
+import br.com.autodoc.api.adapters.in.web.dto.EmpresaResumoDTO;
 import br.com.autodoc.api.adapters.in.web.dto.LoginDTO;
 import br.com.autodoc.api.adapters.in.web.dto.TokenDTO;
+import br.com.autodoc.api.adapters.in.web.dto.UsuarioLogadoDTO;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
 import br.com.autodoc.api.application.domain.exceptions.CredenciaisInvalidasException;
+import br.com.autodoc.api.application.domain.exceptions.RecursoNaoEncontradoException;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
 import br.com.autodoc.api.application.ports.out.CriptografiaSenhaPort;
 import br.com.autodoc.api.application.ports.out.GeradorTokenPort;
@@ -39,6 +42,20 @@ public class AutenticacaoServiceImpl implements AutenticacaoService {
         validaEmpresaAtiva(usuario.getTenantId());
 
         return new TokenDTO(geradorTokenPort.gerar(usuario));
+    }
+
+    @Override
+    public UsuarioLogadoDTO usuarioLogado(Long usuarioId, Long tenantId) {
+        Usuario usuario = usuarioRepositoryPort.buscarPorId(usuarioId)
+                // A empresa do token tem que ser a do usuário. Um token adulterado não passaria da assinatura,
+                // mas a conferência deixa a regra explícita
+                .filter(usuarioEncontrado -> usuarioEncontrado.getTenantId().equals(tenantId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
+        Tenant empresa = tenantRepositoryPort.buscarPorId(tenantId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Empresa não encontrada."));
+
+        return new UsuarioLogadoDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getPerfil(),
+                new EmpresaResumoDTO(empresa.getId(), empresa.getNomeFantasia()));
     }
 
     private void validaEmpresaAtiva(Long tenantId) {
