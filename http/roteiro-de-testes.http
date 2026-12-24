@@ -228,6 +228,38 @@ Content-Type: application/json
 %}
 
 
+### 2.7 Listar os usuários da empresa, sem a senha: 200
+GET {{host}}/usuarios?pagina=0&tamanho=100
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("lista os usuários sem a senha", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.total >= 2, "total: " + response.body.total);
+        client.assert(response.body.itens.every(u => u.senha === undefined), "a senha voltou na resposta!");
+    });
+%}
+
+### 2.8 A empresa nova só vê o admin dela
+GET {{host}}/usuarios
+Authorization: Bearer {{tokenEmpresaNova}}
+
+> {%
+    client.test("não aparece usuário de outra empresa", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.total === 1, "total: " + response.body.total);
+    });
+%}
+
+### 2.9 Operador tentando listar os usuários: 403
+GET {{host}}/usuarios
+Authorization: Bearer {{tokenOperador}}
+
+> {%
+    client.test("operador não lista usuários (403)", () => client.assert(response.status === 403, "veio " + response.status));
+%}
+
+
 ### ---------- 3. CLIENTE ----------
 
 ### 3.1 Cadastrar cliente adulto (CPF com pontuação): 201, e o CPF volta só com números
