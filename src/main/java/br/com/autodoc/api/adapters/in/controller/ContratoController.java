@@ -69,9 +69,10 @@ public class ContratoController {
                 id, arquivo.getBytes(), Long.valueOf(token.getSubject()), tenantAtualPort.tenantId()));
     }
 
+    // 202 (aceito): o PDF é gerado em segundo plano. Quem chamou acompanha pelo GET /contratos/{id}
     @PostMapping("/{id}/gerar")
     public ResponseEntity<ContratoDTO> gerar(@PathVariable Long id) {
-        return ResponseEntity.ok(geracaoContratoService.gerar(id, tenantAtualPort.tenantId()));
+        return ResponseEntity.accepted().body(geracaoContratoService.gerar(id, tenantAtualPort.tenantId()));
     }
 
     @GetMapping("/{id}/download")
