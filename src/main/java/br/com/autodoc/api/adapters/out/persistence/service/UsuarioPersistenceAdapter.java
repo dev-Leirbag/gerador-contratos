@@ -30,6 +30,12 @@ public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
     }
 
     @Override
+    public Optional<Usuario> buscarPorId(Long id) {
+        return usuarioJpaRepository.findById(id)
+                .map(usuarioEntityMapper::toDomain);
+    }
+
+    @Override
     public boolean existeEmail(String email) {
         return usuarioJpaRepository.existsByEmail(email);
     }
