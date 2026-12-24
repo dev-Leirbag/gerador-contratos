@@ -431,6 +431,52 @@ Content-Type: application/json
     client.global.set("clienteVencidoId", response.body.id);
 %}
 
+### 3.10 Conferir o nome da mãe: 200, com o nome corrigido
+PATCH {{host}}/clientes/{{clienteId}}/conferir-nome-mae
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeMae": "Ana Conferida" }
+
+> {%
+    client.test("o nome da mãe fica conferido", () => {
+        client.assert(response.status === 200, "veio " + response.status);
+        client.assert(response.body.nomeMaeConferido === true, "não ficou conferido");
+        client.assert(response.body.nomeMae === "Ana Conferida", "nome: " + response.body.nomeMae);
+    });
+%}
+
+### 3.11 Conferir sem o nome: 400
+PATCH {{host}}/clientes/{{clienteId}}/conferir-nome-mae
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nomeMae": "" }
+
+> {%
+    client.test("sem o nome devolve 400", () => client.assert(response.status === 400, "veio " + response.status));
+%}
+
+### 3.12 Cadastrar pelo documento com um arquivo falso: 422, sem chamar o OCR
+POST {{host}}/clientes/a-partir-do-documento
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="frente"; filename="falso.jpg"
+Content-Type: image/jpeg
+
+isto é um texto com nome de foto
+--Limite
+Content-Disposition: form-data; name="tipo"
+
+RG
+--Limite--
+
+> {%
+    client.test("arquivo falso devolve 422", () => client.assert(response.status === 422, "veio " + response.status));
+%}
+
 
 ### ---------- 4. CONTRATO ----------
 
