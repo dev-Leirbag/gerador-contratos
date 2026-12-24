@@ -4,6 +4,7 @@ import br.com.autodoc.api.adapters.in.service.UsuarioService;
 import br.com.autodoc.api.adapters.in.web.dto.UsuarioDTO;
 import br.com.autodoc.api.adapters.in.web.mapper.UsuarioDTOMapper;
 import br.com.autodoc.api.application.domain.Pagina;
+import br.com.autodoc.api.application.domain.Perfil;
 import br.com.autodoc.api.application.domain.Tenant;
 import br.com.autodoc.api.application.domain.Usuario;
 import br.com.autodoc.api.application.domain.exceptions.RegraNegocioException;
@@ -31,6 +32,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         validaEmpresaAtiva(tenantId);
 
         Usuario usuarioDomain = usuarioDTOMapper.toDomain(usuario);
+        validarPerfilPermitido(usuarioDomain.getPerfil());
 
         if(usuarioRepositoryPort.existeEmail(usuarioDomain.getEmail())){
             throw new RegraNegocioException("Já existe um usuário cadastrado com o e-mail informado.");
@@ -57,6 +59,14 @@ public class UsuarioServiceImpl implements UsuarioService {
                 resultado.tamanho(),
                 resultado.total()
         );
+    }
+
+    // O SUPER_ADMIN vê todas as empresas. Se este cadastro o aceitasse, o administrador de uma empresa
+    // poderia dar esse poder a si mesmo. O primeiro nasce na subida da API (DadosIniciaisDev e PrimeiroAcessoProd)
+    private void validarPerfilPermitido(Perfil perfil) {
+        if (perfil == Perfil.SUPER_ADMIN) {
+            throw new RegraNegocioException("O perfil SUPER_ADMIN não pode ser dado pelo cadastro de usuários.");
+        }
     }
 
     private void validaEmpresaAtiva(Long tenantId) {

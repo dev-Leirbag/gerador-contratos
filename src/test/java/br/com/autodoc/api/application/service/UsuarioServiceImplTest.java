@@ -61,6 +61,17 @@ class UsuarioServiceImplTest {
     }
 
     @Test
+    void naoCadastraSuperAdmin() {
+        when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantAtivo()));
+        UsuarioDTO superAdmin = dto("ana@teste.com");
+        superAdmin.setPerfil(Perfil.SUPER_ADMIN);
+
+        assertThrows(RegraNegocioException.class, () -> service.cadastrar(superAdmin, 1L));
+
+        verify(usuarioRepositoryPort, never()).salvar(any());
+    }
+
+    @Test
     void naoCadastraEmEmpresaInativa() {
         when(tenantRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(tenantInativo()));
 

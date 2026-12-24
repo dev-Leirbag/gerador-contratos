@@ -123,6 +123,30 @@ class TenantSegurancaTest extends TesteIntegracaoBase {
         assertTrue(nomes.indexOf("Abelha") < nomes.indexOf("Zebra"), "fora de ordem: " + nomes);
     }
 
+    // Sem esta regra, o administrador de uma empresa viraria quem opera a plataforma e veria todas as outras
+    @Test
+    void ninguemCriaUmSuperAdminPeloCadastroDeUsuarios() throws Exception {
+        String resposta = mockMvc.perform(post("/tenants").with(comPerfil("SUPER_ADMIN"))
+                        .contentType(APPLICATION_JSON).content(novaEmpresa()))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number empresaId = JsonPath.read(resposta, "$.empresa.id");
+
+        for (String perfilDeQuemPede : new String[]{"ADMIN", "SUPER_ADMIN"}) {
+            mockMvc.perform(post("/usuarios").with(comPerfil(perfilDeQuemPede, empresaId.longValue()))
+                            .contentType(APPLICATION_JSON)
+                            .content("""
+                                    { "nome": "Intruso", "email": "intruso@nova.com", "senha": "Senha@123", "perfil": "SUPER_ADMIN" }
+                                    """))
+                    .andExpect(status().isUnprocessableEntity());
+        }
+
+        // e nada foi salvo: a empresa continua só com o administrador dela
+        mockMvc.perform(get("/usuarios").with(comPerfil("ADMIN", empresaId.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+    }
+
     @Test
     void aListaDeEmpresasRespeitaAPagina() throws Exception {
         criarEmpresa("Zebra", "12345678000195", "zebra@nova.com");
